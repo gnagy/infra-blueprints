@@ -1,8 +1,12 @@
-# Homelab blueprints
+# Infra blueprints
 
-Write-ups of setups that were built, measured and run on a Proxmox homelab, made general enough to follow on
-someone else's. Each one is self-contained: what it is for, how it fits together, the files it uses, the
+Write-ups of infrastructure setups that were built, measured and run on a Proxmox homelab, made general enough to
+follow on someone else's. Each one is self-contained: what it is for, how it fits together, the files it uses, the
 commands in order, how it behaves when things fail, and the traps found the hard way.
+
+They are homelab-scale: one or a few Proxmox hosts, choices made for a lab, and measurements from a single machine
+with test workloads. Read them as tested starting points and as a record of what went wrong, not as production
+sizing or guarantees.
 
 A blueprint links only to other blueprints in this repository and to upstream documentation.
 
