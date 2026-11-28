@@ -18,22 +18,24 @@ and to reason about, and every upgrade or reboot of the node takes the whole clu
 
 ## What it looks like
 
-```
-              LAN 192.168.1.0/24
-                     |
-   reverse proxy ----+---- clients of LoadBalancer Services (.136-.139)
-   (TLS, by name)    |
-                     v
-  +------------------------------------------------------+
-  | VM 120  k1  192.168.1.120          4 cores, 8 GB     |
-  |  Talos: control plane + worker, etcd, KubePrism       |
-  |  Cilium: pod network, no kube-proxy                   |
-  |    Gateway API, Envoy on :80 of the node              |
-  |    L2 announcements for the LoadBalancer pool         |
-  |  local-path   on the data disk (scsi1, WWN-selected) |
-  |  Proxmox CSI  volumes hot-plugged from the host       |
-  +------------------------------------------------------+
-           system disk 32 GB      data disk 20 GB
+```mermaid
+flowchart LR
+  clients["Clients on the LAN"]
+  proxy["Reverse proxy<br/>TLS, routes by name"]
+  subgraph vm["VM 120: k1"]
+    direction TB
+    gw["Cilium Gateway<br/>Envoy on the node's :80"]
+    l2["Cilium L2 announcements<br/>pool .136-.139"]
+    talos["Talos on 192.168.1.120<br/>control plane + worker<br/>etcd, KubePrism, Cilium CNI"]
+    lp["local-path"]
+    csi["Proxmox CSI"]
+  end
+  data[("Data disk 20 GB<br/>WWN-selected")]
+  pve[("Proxmox storage<br/>CSI volumes")]
+  clients -->|HTTPS| proxy -->|"HTTP :80"| gw
+  clients -->|"other protocols"| l2
+  lp --> data
+  csi -->|"hot-plugged disks"| pve
 ```
 
 HTTP reaches apps through a reverse proxy outside the cluster that forwards to the node's port 80, where Cilium's

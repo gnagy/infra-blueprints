@@ -22,20 +22,26 @@ minutes. It is the pattern [Cozystack](https://cozystack.io) uses for Talos tena
 
 ## What it looks like
 
-```
-                                  LAN 192.168.1.0/24
-          +----------------------------+----------------------------------+
-          |                            |                                  |
-  management cluster "mgmt"            |                      tenant "t1"
-  VMs 132-134, API on VIP .135         |                      workers VMs 128, 129
-  +---------------------------------+  |            +------------------------------------+
-  | Talos control planes x3, etcd   |  |            | Talos workers                      |
-  | Cilium (L2 for tenant APIs)     |  |  API .144  |   kubelet -> KubePrism -> .144     |
-  | Kamaji, cert-manager, local-path|<-+------------|   Cilium (own pod network)          |
-  | namespace t1:                   |  |  :50001    |   MetalLB (L2 for t1's Services)   |
-  |   API server x2 + csr-signer    |<-+------------|   Proxmox CSI (own token)          |
-  |   etcd-t1 x3 (local-path)       |  |  Konnectivity  apps, Traefik on .140             |
-  +---------------------------------+  |            +------------------------------------+
+```mermaid
+flowchart LR
+  clients["Clients on the LAN"]
+  subgraph t1["Tenant t1"]
+    direction TB
+    apps["Apps<br/>Traefik on .140 (MetalLB)"]
+    workers["Talos workers, VMs 128 and 129<br/>kubelet via KubePrism<br/>Cilium, MetalLB, Proxmox CSI"]
+  end
+  subgraph mgmt["Management cluster mgmt"]
+    direction TB
+    subgraph ns["Namespace t1"]
+      api["API server x2<br/>+ talos-csr-signer<br/>on .144 (Cilium L2)"]
+      etcd[("etcd-t1 x3<br/>local-path")]
+    end
+    platform["VMs 132-134, API on VIP .135<br/>Talos control planes x3, etcd<br/>Cilium, Kamaji, cert-manager, local-path"]
+  end
+  clients -->|".140"| apps
+  workers -->|":6443 Kubernetes API<br/>:50001 Talos certificates"| api
+  api -.->|"Konnectivity:<br/>logs, exec"| workers
+  api --> etcd
 ```
 
 - **The tenant's API** is a LoadBalancer Service on the management cluster (`.144`), announced by its Cilium. Workers
