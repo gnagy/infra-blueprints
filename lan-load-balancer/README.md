@@ -1,10 +1,10 @@
 # LoadBalancer addresses on a flat LAN
 
-| Kind          | Building block                                                                                                                 |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------|
-| Builds on     | A cluster with Cilium ([cilium-on-talos](../cilium-on-talos/))                                                                 |
-| Verified with | Cilium 1.20.5, MetalLB 0.16.2, Traefik chart 43.0.0, Kubernetes 1.37, November 2026                                            |
-| Used by       | [kubernetes-single-node](../kubernetes-single-node/), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/) |
+| Kind          | Building block                                                                                                                                   |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| Builds on     | A cluster with Cilium ([cilium-on-talos](../cilium-on-talos/README.md))                                                                          |
+| Verified with | Cilium 1.20.5, MetalLB 0.16.2, Traefik chart 43.0.0, Kubernetes 1.37, November 2026                                                              |
+| Used by       | [kubernetes-single-node](../kubernetes-single-node/README.md), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md) |
 
 A Service of type `LoadBalancer` gets an address on the LAN, and one node answers ARP for it. Which component
 picks that node decides how the address behaves when nodes fail and, less obviously, when the cluster's API is
@@ -23,7 +23,7 @@ down.
 - **Cilium's announcer** fits a cluster whose API is up whenever its nodes are: a single-node cluster, or a
   cluster with its own highly available control plane.
 - **MetalLB** fits a cluster whose workers keep serving while its API is away: hosted control planes
-  ([kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/)), where the API runs elsewhere and can be
+  ([kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md)), where the API runs elsewhere and can be
   down for maintenance. Measured: with the API down for 2.5 minutes, 692 of 692 requests through a MetalLB address
   succeeded. Through a Cilium address, the announcing node gave the address up 6 s after the API went away, and
   clients' ARP caches hid that for about another minute.

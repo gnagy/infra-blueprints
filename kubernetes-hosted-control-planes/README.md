@@ -1,9 +1,9 @@
 # Kubernetes with hosted control planes
 
-| Kind          | Setup                                                                                                                                                                                                                                |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Builds on     | [talos-vm-on-proxmox](../talos-vm-on-proxmox/), [cilium-on-talos](../cilium-on-talos/), [local-path-on-talos](../local-path-on-talos/), [proxmox-csi-on-talos](../proxmox-csi-on-talos/), [lan-load-balancer](../lan-load-balancer/) |
-| Verified with | Proxmox VE 9.3, Talos 1.14.6 and 1.14.7, Kubernetes 1.37.1 to 1.37.3, Kamaji 26.11.5-edge, kamaji-etcd 0.18.1, talos-csr-signer (Cozystack v1.6.0 build), topf 0.6.2, November 2026                                                  |
+| Kind          | Setup                                                                                                                                                                                                                                                                             |
+|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Builds on     | [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md), [cilium-on-talos](../cilium-on-talos/README.md), [local-path-on-talos](../local-path-on-talos/README.md), [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md), [lan-load-balancer](../lan-load-balancer/README.md) |
+| Verified with | Proxmox VE 9.3, Talos 1.14.6 and 1.14.7, Kubernetes 1.37.1 to 1.37.3, Kamaji 26.11.5-edge, kamaji-etcd 0.18.1, talos-csr-signer (Cozystack v1.6.0 build), topf 0.6.2, November 2026                                                                                               |
 
 Several Kubernetes clusters whose control planes run as pods on one small management cluster, while each cluster
 (a *tenant*) has worker VMs of its own. The management cluster is three Talos VMs running
@@ -17,7 +17,7 @@ minutes. It is the pattern [Cozystack](https://cozystack.io) uses for Talos tena
   must keep serving through upgrades, and separate clusters per role are wanted (blast radius, separate upgrades).
   With three or more tenants it costs less memory than a 3-node cluster per role.
 - **No:** a single cluster (a 3-node cluster is simpler), or clusters that can take a few minutes of downtime per
-  upgrade ([kubernetes-single-node](../kubernetes-single-node/) is simpler). And on one Proxmox host, nothing survives
+  upgrade ([kubernetes-single-node](../kubernetes-single-node/README.md) is simpler). And on one Proxmox host, nothing survives
   a reboot of the host itself.
 
 ## What it looks like
@@ -44,7 +44,7 @@ minutes. It is the pattern [Cozystack](https://cozystack.io) uses for Talos tena
   their control plane to sign their Talos API certificate, which a non-Talos control plane cannot do without it.
 - **Each tenant's etcd** is its own 3-member StatefulSet in its namespace, on local-path, one member per node.
 - **Each tenant's LoadBalancer addresses** are announced by MetalLB in the tenant, not Cilium: Cilium's announcer
-  gives addresses up when the tenant's API is away, MetalLB's does not ([lan-load-balancer](../lan-load-balancer/)).
+  gives addresses up when the tenant's API is away, MetalLB's does not ([lan-load-balancer](../lan-load-balancer/README.md)).
 
 ## Sizing
 
@@ -69,17 +69,17 @@ A management cluster with three small tenants of two workers each comes to about
 
 ## Build the management cluster
 
-Files in [`management/`](management/).
+Files in `management/`, starting with [`helmfile.yaml`](management/helmfile.yaml).
 
-1. **VMs**, with [talos-vm-on-proxmox](../talos-vm-on-proxmox/): three of them, each with a data disk for the
+1. **VMs**, with [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md): three of them, each with a data disk for the
    tenants' etcds.
 
    ```shell
    for n in 1 2 3; do VMID=$((131+n)) NAME=mgmt-$n IMAGE=<image> CORES=2 MEMORY=4096 DISK=20 DATA_DISK=5 POOL=k8s-mgmt ./create-vm.sh; done
    ```
 
-2. **Machine config** with topf ([kubernetes-single-node](../kubernetes-single-node/) explains topf): copy
-   [`management/topf/`](management/topf/), and into `all/` the resolver patch, Cilium's two patches and the
+2. **Machine config** with topf ([kubernetes-single-node](../kubernetes-single-node/README.md) explains topf): copy
+   `management/topf/` ([`topf.yaml`](management/topf/topf.yaml)), and into `all/` the resolver patch, Cilium's two patches and the
    local-path volume patch from the building blocks. [`control-plane/01-schedulable.yaml`](management/topf/control-plane/01-schedulable.yaml)
    makes the three nodes schedulable and adds the **Talos VIP** (`Layer2VIPConfig`) that is the cluster's endpoint.
 
@@ -107,11 +107,11 @@ Files in [`management/`](management/).
    KUBECONFIG=topf/kubeconfig helmfile sync && kubectl --kubeconfig topf/kubeconfig apply -f lb-pool.yaml
    ```
 
-   Then local-path from [local-path-on-talos](../local-path-on-talos/).
+   Then local-path from [local-path-on-talos](../local-path-on-talos/README.md).
 
 ## Add a tenant
 
-Copy [`tenant/`](tenant/) per tenant, rename `t1` throughout `tenant.yaml`, and fill in
+Copy `tenant/` per tenant, rename `t1` throughout `tenant.yaml`, and fill in
 [`tenant.env`](tenant/tenant.env). Run the steps from that folder. The scripts read `tenant.env` and use the
 management cluster's kubeconfig or the tenant's as each step needs.
 
@@ -150,13 +150,13 @@ management cluster's kubeconfig or the tenant's as each step needs.
    document on workers), then [`./make-worker-config.sh`](tenant/make-worker-config.sh). It fetches the tenant's CA
    from the management cluster and writes `worker-<host>.yaml` per worker and a `talosconfig`.
 
-8. **Worker VMs**, with [talos-vm-on-proxmox](../talos-vm-on-proxmox/), then
+8. **Worker VMs**, with [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md), then
    `talosctl apply-config --insecure -n <ip> -e <ip> --file worker-<host>.yaml`. A worker joined about 10 s after its
    config was applied.
 
-9. **In the tenant** (its kubeconfig): Cilium from [cilium-on-talos](../cilium-on-talos/) (the base values; leave
-   `operator.replicas` at its default for two workers), MetalLB from [lan-load-balancer](../lan-load-balancer/), and
-   Proxmox CSI from [proxmox-csi-on-talos](../proxmox-csi-on-talos/) with a token and `controllerVmID` of the
+9. **In the tenant** (its kubeconfig): Cilium from [cilium-on-talos](../cilium-on-talos/README.md) (the base values; leave
+   `operator.replicas` at its default for two workers), MetalLB from [lan-load-balancer](../lan-load-balancer/README.md), and
+   Proxmox CSI from [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md) with a token and `controllerVmID` of the
    tenant's own.
 
 Check that `talosctl --talosconfig talosconfig -n <worker> -e <worker> version` answers: that proves the signer.

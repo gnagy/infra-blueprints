@@ -1,9 +1,9 @@
 # Kubernetes on one Talos VM
 
-| Kind          | Setup                                                                                                                                                                                                                                |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Builds on     | [talos-vm-on-proxmox](../talos-vm-on-proxmox/), [cilium-on-talos](../cilium-on-talos/), [local-path-on-talos](../local-path-on-talos/), [proxmox-csi-on-talos](../proxmox-csi-on-talos/), [lan-load-balancer](../lan-load-balancer/) |
-| Verified with | Proxmox VE 9.3, Talos 1.14.5 to 1.14.7, Kubernetes 1.37.0 to 1.37.2, topf 0.6.2, November 2026                                                                                                                                       |
+| Kind          | Setup                                                                                                                                                                                                                                                                             |
+|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Builds on     | [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md), [cilium-on-talos](../cilium-on-talos/README.md), [local-path-on-talos](../local-path-on-talos/README.md), [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md), [lan-load-balancer](../lan-load-balancer/README.md) |
+| Verified with | Proxmox VE 9.3, Talos 1.14.5 to 1.14.7, Kubernetes 1.37.0 to 1.37.2, topf 0.6.2, November 2026                                                                                                                                                                                    |
 
 A complete Kubernetes cluster in one VM: the node is control plane and worker. It is the cheapest cluster to run
 and to reason about, and every upgrade or reboot of the node takes the whole cluster down for a few minutes.
@@ -14,7 +14,7 @@ and to reason about, and every upgrade or reboot of the node takes the whole clu
   maintenance, or several small clusters where per-cluster overhead matters.
 - **No:** something every other service depends on (DNS, the reverse proxy, sign-in). Each Talos upgrade, Kubernetes
   upgrade or node reboot is an outage; see "Upgrades" for the numbers. For those, see
-  [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/).
+  [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md).
 
 ## What it looks like
 
@@ -43,7 +43,7 @@ Gateway routes by hostname. Other protocols get a LoadBalancer address from the 
 
 ### 1. The VM
 
-Follow [talos-vm-on-proxmox](../talos-vm-on-proxmox/) for the image, then:
+Follow [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md) for the image, then:
 
 ```shell
 VMID=120 NAME=k1 IMAGE=local:import/talos-1.14.7-<id8>-nocloud-amd64.qcow2 CORES=4 MEMORY=8192 DISK=32 DATA_DISK=20 POOL=k8s-k1 ./create-vm.sh
@@ -55,16 +55,16 @@ CSI script create it and add the VM afterwards.
 ### 2. Machine config
 
 This blueprint uses [topf](https://github.com/postfinance/topf), which renders Talos machine configs from a node
-list and folders of patches and applies them. Copy [`topf/`](topf/) and fill in the schematic ID, then copy the
+list and folders of patches and applies them. Copy `topf/` and fill in the schematic ID in [`topf.yaml`](topf/topf.yaml), then copy the
 building blocks' patches into `topf/all/`:
 
-| Patch                                        | From                                                                         |
-|----------------------------------------------|------------------------------------------------------------------------------|
-| `01-hostname.yaml.tpl` (here already)        | [talos-vm-on-proxmox](../talos-vm-on-proxmox/)                               |
-| `02-resolver.yaml`                           | [talos-vm-on-proxmox](../talos-vm-on-proxmox/patches/resolver.yaml)          |
-| `03-topology.yaml`                           | [proxmox-csi-on-talos](../proxmox-csi-on-talos/patches/topology.yaml)        |
-| `10-cni-none.yaml`, `11-kube-proxy-off.yaml` | [cilium-on-talos](../cilium-on-talos/patches/)                               |
-| `20-local-path-volume.yaml`                  | [local-path-on-talos](../local-path-on-talos/patches/local-path-volume.yaml) |
+| Patch                                        | From                                                                                                                                                                            |
+|----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `01-hostname.yaml.tpl` (here already)        | [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md)                                                                                                                         |
+| `02-resolver.yaml`                           | [talos-vm-on-proxmox](../talos-vm-on-proxmox/patches/resolver.yaml)                                                                                                             |
+| `03-topology.yaml`                           | [proxmox-csi-on-talos](../proxmox-csi-on-talos/patches/topology.yaml)                                                                                                           |
+| `10-cni-none.yaml`, `11-kube-proxy-off.yaml` | [cilium-on-talos](../cilium-on-talos/README.md): [`no-cni.yaml`](../cilium-on-talos/patches/no-cni.yaml), [`no-kube-proxy.yaml`](../cilium-on-talos/patches/no-kube-proxy.yaml) |
+| `20-local-path-volume.yaml`                  | [local-path-on-talos](../local-path-on-talos/patches/local-path-volume.yaml)                                                                                                    |
 
 [`topf/control-plane/01-single-node.yaml`](topf/control-plane/01-single-node.yaml) is this setup's own: it lets
 workloads run on the control plane and removes the label that would keep LoadBalancer announcers off the node.
@@ -96,8 +96,8 @@ The node turns `NotReady`, waiting for a CNI.
 
 ### 3. Cilium
 
-Install as in [cilium-on-talos](../cilium-on-talos/) with `operator.replicas: 1`, the Gateway API option and the L2
-option from [lan-load-balancer](../lan-load-balancer/) (Cilium's announcer suits a single node: its API is up
+Install as in [cilium-on-talos](../cilium-on-talos/README.md) with `operator.replicas: 1`, the Gateway API option and the L2
+option from [lan-load-balancer](../lan-load-balancer/README.md) (Cilium's announcer suits a single node: its API is up
 whenever the node is):
 
 ```shell
@@ -109,11 +109,11 @@ Then the pool ([`lan-load-balancer/cilium/lb-pool.yaml`](../lan-load-balancer/ci
 
 ### 4. local-path
 
-`kubectl apply -k` the folder of [local-path-on-talos](../local-path-on-talos/).
+`kubectl apply -k` the folder of [local-path-on-talos](../local-path-on-talos/README.md).
 
 ### 5. Proxmox CSI
 
-As in [proxmox-csi-on-talos](../proxmox-csi-on-talos/), with `CLUSTER=k1 VMIDS=120 CONTROLLER_VMID=9120`.
+As in [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md), with `CLUSTER=k1 VMIDS=120 CONTROLLER_VMID=9120`.
 
 ## Upgrades
 

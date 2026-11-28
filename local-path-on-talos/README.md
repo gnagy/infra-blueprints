@@ -1,15 +1,15 @@
 # local-path on Talos
 
-| Kind          | Building block                                                                                                                 |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------|
-| Builds on     | Talos VMs with a data disk ([talos-vm-on-proxmox](../talos-vm-on-proxmox/))                                                    |
-| Verified with | Talos 1.14.7, Kubernetes 1.37, local-path-provisioner 0.0.37, November 2026                                                    |
-| Used by       | [kubernetes-single-node](../kubernetes-single-node/), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/) |
+| Kind          | Building block                                                                                                                                   |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| Builds on     | Talos VMs with a data disk ([talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md))                                                             |
+| Verified with | Talos 1.14.7, Kubernetes 1.37, local-path-provisioner 0.0.37, November 2026                                                                      |
+| Used by       | [kubernetes-single-node](../kubernetes-single-node/README.md), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md) |
 
 Node-local volumes: a folder per PersistentVolume on the node's own data disk. Fast and simple, and bound to that
 node. Use it for data that is replicated by the application itself (etcd, databases with replicas) or tied to a
 single-node cluster anyway. For volumes that follow a pod between nodes, see
-[proxmox-csi-on-talos](../proxmox-csi-on-talos/).
+[proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md).
 
 ## Machine config
 

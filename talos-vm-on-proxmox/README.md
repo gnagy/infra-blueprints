@@ -1,10 +1,10 @@
 # Talos VMs on Proxmox
 
-| Kind          | Building block                                                                                                                 |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------|
-| Builds on     | Proxmox VE with ZFS storage                                                                                                    |
-| Verified with | Proxmox VE 9.3, Talos 1.14.6 and 1.14.7, November 2026                                                                         |
-| Used by       | [kubernetes-single-node](../kubernetes-single-node/), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/) |
+| Kind          | Building block                                                                                                                                   |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| Builds on     | Proxmox VE with ZFS storage                                                                                                                      |
+| Verified with | Proxmox VE 9.3, Talos 1.14.6 and 1.14.7, November 2026                                                                                           |
+| Used by       | [kubernetes-single-node](../kubernetes-single-node/README.md), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md) |
 
 How to make Talos Linux VMs on Proxmox that boot straight into maintenance mode with a static address, ready for
 a machine config: the image, the VM, the address, an optional data disk, and the console.
@@ -58,10 +58,10 @@ from anyone on the network, so apply one straight away.
 
 Talos grows its `EPHEMERAL` partition (`/var`) over the whole system disk at first boot, and the kubelet sees
 `/var/mnt` read-only except where a Talos *user volume* is mounted. Storage that lives on the node, such as
-[local-path-on-talos](../local-path-on-talos/), therefore needs a disk of its own: `DATA_DISK=<GiB>` adds one.
+[local-path-on-talos](../local-path-on-talos/README.md), therefore needs a disk of its own: `DATA_DISK=<GiB>` adds one.
 
 It gets a **fixed WWN** (`wwn=0x5000c0de00000001`, the same on every VM), so the Talos volume config can select it
-exactly. "Any non-system disk" is not enough: [proxmox-csi-on-talos](../proxmox-csi-on-talos/) hot-plugs its
+exactly. "Any non-system disk" is not enough: [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md) hot-plugs its
 volumes as disks too, and a node without its data disk could claim one of them. A data disk can also be added to a
 running VM (`qm set <vmid> --scsi1 …` as in the script) and kept across a rebuild: detach it, rename the zvol, and
 attach it to the new VM before its first boot.

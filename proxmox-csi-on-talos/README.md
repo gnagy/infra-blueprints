@@ -1,10 +1,10 @@
 # Proxmox CSI on Talos
 
-| Kind          | Building block                                                                                                                 |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------|
-| Builds on     | Talos VMs on Proxmox with ZFS storage ([talos-vm-on-proxmox](../talos-vm-on-proxmox/))                                         |
-| Verified with | Proxmox VE 9.3, Talos 1.14.7, Kubernetes 1.37, chart 0.5.16 (plugin 0.22.1), November 2026                                     |
-| Used by       | [kubernetes-single-node](../kubernetes-single-node/), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/) |
+| Kind          | Building block                                                                                                                                   |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| Builds on     | Talos VMs on Proxmox with ZFS storage ([talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md))                                                  |
+| Verified with | Proxmox VE 9.3, Talos 1.14.7, Kubernetes 1.37, chart 0.5.16 (plugin 0.22.1), November 2026                                                       |
+| Used by       | [kubernetes-single-node](../kubernetes-single-node/README.md), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md) |
 
 Each PersistentVolume becomes a Proxmox disk (a zvol), hot-plugged into the VM where its pod runs and moved to
 another VM when the pod moves. Volumes outlive pods, nodes and whole clusters when wanted. The plugin is

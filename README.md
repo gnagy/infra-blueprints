@@ -12,15 +12,15 @@ A blueprint links only to other blueprints in this repository and to upstream do
 
 ## Index
 
-| Blueprint                                                             | Kind           | What it gives you                                                                      |
-|-----------------------------------------------------------------------|----------------|----------------------------------------------------------------------------------------|
-| [kubernetes-single-node](kubernetes-single-node/)                     | Setup          | A one-VM Talos Kubernetes cluster: simple, cheap, minutes of downtime per upgrade      |
-| [kubernetes-hosted-control-planes](kubernetes-hosted-control-planes/) | Setup          | Many clusters whose control planes run as pods on one 3-VM management cluster (Kamaji) |
-| [talos-vm-on-proxmox](talos-vm-on-proxmox/)                           | Building block | Talos VMs on Proxmox: the image, the VM, its address and its data disk                 |
-| [cilium-on-talos](cilium-on-talos/)                                   | Building block | Cilium as CNI and kube-proxy replacement on Talos                                      |
-| [local-path-on-talos](local-path-on-talos/)                           | Building block | Node-local volumes on a dedicated data disk                                            |
-| [proxmox-csi-on-talos](proxmox-csi-on-talos/)                         | Building block | Volumes as Proxmox disks that follow pods between VMs, with a scoped API token         |
-| [lan-load-balancer](lan-load-balancer/)                               | Building block | LoadBalancer addresses on a flat LAN: Cilium L2, MetalLB L2 or BGP, and which when     |
+| Blueprint                                                                      | Kind           | What it gives you                                                                      |
+|--------------------------------------------------------------------------------|----------------|----------------------------------------------------------------------------------------|
+| [kubernetes-single-node](kubernetes-single-node/README.md)                     | Setup          | A one-VM Talos Kubernetes cluster: simple, cheap, minutes of downtime per upgrade      |
+| [kubernetes-hosted-control-planes](kubernetes-hosted-control-planes/README.md) | Setup          | Many clusters whose control planes run as pods on one 3-VM management cluster (Kamaji) |
+| [talos-vm-on-proxmox](talos-vm-on-proxmox/README.md)                           | Building block | Talos VMs on Proxmox: the image, the VM, its address and its data disk                 |
+| [cilium-on-talos](cilium-on-talos/README.md)                                   | Building block | Cilium as CNI and kube-proxy replacement on Talos                                      |
+| [local-path-on-talos](local-path-on-talos/README.md)                           | Building block | Node-local volumes on a dedicated data disk                                            |
+| [proxmox-csi-on-talos](proxmox-csi-on-talos/README.md)                         | Building block | Volumes as Proxmox disks that follow pods between VMs, with a scoped API token         |
+| [lan-load-balancer](lan-load-balancer/README.md)                               | Building block | LoadBalancer addresses on a flat LAN: Cilium L2, MetalLB L2 or BGP, and which when     |
 
 A **setup** is followed from start to finish and ends in something running. A **building block** is one piece
 that several setups use; a setup links to it at the step where it is needed instead of repeating it.

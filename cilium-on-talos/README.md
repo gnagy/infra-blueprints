@@ -1,10 +1,10 @@
 # Cilium on Talos
 
-| Kind          | Building block                                                                                                                 |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------|
-| Builds on     | A Talos cluster ([talos-vm-on-proxmox](../talos-vm-on-proxmox/))                                                               |
-| Verified with | Talos 1.14.7, Kubernetes 1.37, Cilium 1.20.5, Gateway API 1.6.3, November 2026                                                 |
-| Used by       | [kubernetes-single-node](../kubernetes-single-node/), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/) |
+| Kind          | Building block                                                                                                                                   |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| Builds on     | A Talos cluster ([talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md))                                                                        |
+| Verified with | Talos 1.14.7, Kubernetes 1.37, Cilium 1.20.5, Gateway API 1.6.3, November 2026                                                                   |
+| Used by       | [kubernetes-single-node](../kubernetes-single-node/README.md), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md) |
 
 Cilium as the cluster's network: pod networking, Services without kube-proxy, and optionally a Gateway API entry
 point and LAN addresses for LoadBalancer Services.
@@ -48,7 +48,7 @@ Nodes turn Ready within a minute.
 
   Then add `-f values-gateway.yaml` to the install. Cilium 1.20 supports Gateway API 1.6.
 
-- **LoadBalancer addresses on the LAN** (L2 announcements): see [lan-load-balancer](../lan-load-balancer/), which
+- **LoadBalancer addresses on the LAN** (L2 announcements): see [lan-load-balancer](../lan-load-balancer/README.md), which
   also says when Cilium's announcer is the wrong choice.
 
 ## After a reboot
