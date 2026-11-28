@@ -1,0 +1,9 @@
+# What the blueprints' commands generate when followed inside a copy of this repository: cluster secrets, client
+# configs, rendered machine configs and backups. None of it belongs in version control.
+secrets.yaml
+kubeconfig
+talosconfig
+output/
+worker-*.yaml
+backup*/
+*.db

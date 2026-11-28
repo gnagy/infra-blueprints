@@ -1,0 +1,11 @@
+# The tenant's own etcd, chart clastix/kamaji-etcd 0.18.1, in the tenant's namespace on the management cluster,
+# registered with Kamaji as a DataStore of the tenant's name:
+#   helm upgrade --install etcd-t1 clastix/kamaji-etcd --version 0.18.1 -n t1 -f etcd-values.yaml \
+#     --set fullnameOverride=etcd-t1 --set datastore.name=t1
+# Three members on local-path, one per management node (their volumes are node-bound; etcd replicates).
+persistentVolumeClaim:
+  size: 2Gi
+  storageClassName: local-path
+  retentionPolicyWhenDeleted: Delete
+datastore:
+  enabled: true

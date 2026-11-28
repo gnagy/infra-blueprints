@@ -1,0 +1,4 @@
+# No built-in CNI (Flannel): Cilium is installed after the cluster is up. Until it runs, nodes stay NotReady.
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete

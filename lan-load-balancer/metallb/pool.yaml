@@ -1,0 +1,19 @@
+# The cluster's LoadBalancer addresses for MetalLB, announced by ARP on eth0. Cilium must not have a
+# CiliumLoadBalancerIPPool in the same cluster, or both hand out addresses.
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: lan
+  namespace: metallb-system
+spec:
+  addresses:
+    - 192.168.1.140-192.168.1.143
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: lan
+  namespace: metallb-system
+spec:
+  ipAddressPools: [lan]
+  interfaces: [eth0]

@@ -1,0 +1,21 @@
+# The three control-plane nodes are the only nodes, so they run workloads: the control-plane taint goes, and so does
+# the exclude-from-external-load-balancers label, or no node could announce the tenants' API addresses.
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  node-role.kubernetes.io/control-plane:
+    $patch: delete
+labels:
+  node.kubernetes.io/exclude-from-external-load-balancers:
+    $patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+certExtraSANs:
+  - mgmt.lab.example.com
+---
+# The cluster endpoint: a shared address on eth0 that Talos moves between the nodes, elected through etcd.
+apiVersion: v1alpha1
+kind: Layer2VIPConfig
+name: 192.168.1.135
+link: eth0

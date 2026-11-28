@@ -1,0 +1,118 @@
+# Tenant cluster t1 on the management cluster: its control plane as Kamaji pods, two replicas on different nodes, its
+# API on 192.168.1.144 (from the management cluster's pool). Replace t1 and the addresses for each tenant.
+# Its own pod and service ranges, so nothing overlaps another cluster's. No kube-proxy: Cilium replaces it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t1
+---
+apiVersion: kamaji.clastix.io/v1alpha1
+kind: TenantControlPlane
+metadata:
+  name: t1
+  namespace: t1
+spec:
+  dataStore: t1
+  # The tenant's key prefix and user in its etcd. Kamaji defaults both to the object's UID, which a restored object
+  # does not keep: unpinned, a restored tenant starts on an empty prefix. Pin them before the first apply.
+  dataStoreSchema: t1
+  dataStoreUsername: t1
+  controlPlane:
+    deployment:
+      replicas: 2
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector: { matchLabels: { kamaji.clastix.io/name: t1 } }
+          matchLabelKeys: [ pod-template-hash ]
+      # A silent worker is NotReady after 20 s instead of about 50 s, so its pods leave Service endpoints sooner.
+      extraArgs:
+        controllerManager: [ --node-monitor-grace-period=20s ]
+      # Signs the workers' Talos API certificates, as a Talos control plane's trustd would. Without it talosctl cannot
+      # reach the workers, and each worker's boot sequence waits an hour for its API and then restarts the node.
+      additionalContainers:
+        - name: talos-csr-signer
+          # upstream clastix/talos-csr-signer publishes only :latest; this is Cozystack's build at a pinned commit
+          image: ghcr.io/cozystack/cozystack/talos-csr-signer:v1.6.0@sha256:85b41e16e5e40398b1272fe0a69de72e205532c8034d0e6a9fc4a1d510f17818
+          ports:
+            - { name: trustd, containerPort: 50001 }
+          env:
+            - name: TALOS_TOKEN
+              valueFrom: { secretKeyRef: { name: t1-talos-ca, key: token } }
+          volumeMounts:
+            - { name: talos-ca, mountPath: /etc/talos-ca, readOnly: true }
+            - { name: talos-tls, mountPath: /etc/talos-server-crt, readOnly: true }
+      additionalVolumes:
+        - name: talos-ca
+          secret: { secretName: t1-talos-ca, items: [ { key: tls.crt, path: tls.crt }, { key: tls.key, path: tls.key } ] }
+        - name: talos-tls
+          secret: { secretName: t1-talos-tls }
+    service:
+      serviceType: LoadBalancer
+      additionalMetadata:
+        annotations:
+          lbipam.cilium.io/ips: 192.168.1.144
+      additionalPorts:
+        - { name: trustd, port: 50001, targetPort: 50001 }
+  kubernetes:
+    version: v1.37.3
+    kubelet:
+      cgroupfs: systemd
+      preferredAddressTypes: [InternalIP]
+  networkProfile:
+    address: 192.168.1.144
+    port: 6443
+    certSANs: [t1.lab.example.com]
+    podCidr: 10.245.0.0/16
+    serviceCidr: 10.97.0.0/16
+    dnsServiceIPs: [10.97.0.10]
+  addons:
+    coreDNS: {}
+    konnectivity:
+      server:
+        port: 8132
+---
+# The signer's own TLS certificate, issued by the workers' Talos OS CA, for the address they dial.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: t1-talos-ca
+  namespace: t1
+spec:
+  ca:
+    secretName: t1-talos-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: t1-talos-tls
+  namespace: t1
+spec:
+  secretName: t1-talos-tls
+  issuerRef: { kind: Issuer, name: t1-talos-ca }
+  commonName: t1-trustd
+  ipAddresses: [ 192.168.1.144 ]
+  dnsNames: [ t1.lab.example.com ]
+  privateKey: { algorithm: Ed25519, rotationPolicy: Always }
+  usages: [ server auth, digital signature ]
+  duration: 8760h
+---
+# Drains on the management cluster take one API pod and one etcd member at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t1-api
+  namespace: t1
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { kamaji.clastix.io/name: t1 } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: etcd-t1
+  namespace: t1
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app.kubernetes.io/instance: etcd-t1 } }

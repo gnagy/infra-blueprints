@@ -1,0 +1,6 @@
+# Talos takes the address and nameserver from Proxmox's cloud-init drive but not the search domain.
+apiVersion: v1alpha1
+kind: ResolverConfig
+searchDomains:
+  domains:
+    - lab.example.com

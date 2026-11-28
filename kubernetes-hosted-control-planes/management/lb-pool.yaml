@@ -1,0 +1,18 @@
+# The tenants' API addresses, announced by Cilium on the management cluster (lan-load-balancer, "Cilium L2"):
+# its own API stays up while one node of three is down, so Cilium's announcer suits here.
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: lan
+spec:
+  blocks:
+    - start: 192.168.1.144
+      stop: 192.168.1.147
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: lan
+spec:
+  interfaces: ["^eth0$"]
+  loadBalancerIPs: true

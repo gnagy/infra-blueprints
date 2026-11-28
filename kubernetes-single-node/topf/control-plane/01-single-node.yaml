@@ -1,0 +1,17 @@
+# One node is control plane and worker: the control-plane taint goes, and so does the
+# exclude-from-external-load-balancers label, or a LoadBalancer announcer would have no node to announce from.
+# Talos 1.14 keeps taints and labels in KubeNodeConfig; .cluster.allowSchedulingOnControlPlanes is refused next to it.
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  node-role.kubernetes.io/control-plane:
+    $patch: delete
+labels:
+  node.kubernetes.io/exclude-from-external-load-balancers:
+    $patch: delete
+---
+# A DNS name on the API server certificate, so kubectl works by name as well as by address.
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+certExtraSANs:
+  - k1.lab.example.com

@@ -1,0 +1,5 @@
+# Generated per tenant: the workers' Talos secrets, rendered worker configs, client configs.
+secrets.yaml
+worker-*.yaml
+talosconfig
+kubeconfig

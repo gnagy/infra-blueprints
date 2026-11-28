@@ -1,0 +1,7 @@
+# The node's hostname. Proxmox's cloud-init sets it in maintenance mode; this keeps it once the machine config
+# takes over. Talos generates `auto: stable`, which it refuses next to a fixed hostname, so that is switched off.
+# One per node: with topf, write it as a template (hostname: {{ .Node.Host }}) in the patches for all nodes.
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: "off"
+hostname: k1

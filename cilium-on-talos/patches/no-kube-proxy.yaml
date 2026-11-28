@@ -1,0 +1,4 @@
+# Cilium replaces kube-proxy (kubeProxyReplacement: true in values.yaml).
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false

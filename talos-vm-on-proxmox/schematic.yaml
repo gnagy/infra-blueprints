@@ -1,0 +1,11 @@
+# Talos Image Factory schematic for Proxmox VMs. Upload it to get its ID (see README.md):
+# the QEMU guest agent (Proxmox shows the VM's addresses and can shut it down cleanly), a serial console for
+# `qm terminal`, and eth0 as the interface name instead of a predictable one, so patches can say eth0.
+customization:
+  extraKernelArgs:
+    - console=tty0
+    - console=ttyS0
+    - net.ifnames=0
+  systemExtensions:
+    officialExtensions:
+      - siderolabs/qemu-guest-agent

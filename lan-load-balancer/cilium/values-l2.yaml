@@ -1,0 +1,4 @@
+# On top of cilium-on-talos/values.yaml: answer ARP for LoadBalancer addresses from the pool in lb-pool.yaml.
+# The announcing node holds a lease in the cluster's API per Service (defaults: 15 s duration, 5 s renew deadline).
+l2announcements:
+  enabled: true

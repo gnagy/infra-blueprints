@@ -1,0 +1,12 @@
+# The node's data disk (see talos-vm-on-proxmox, "The data disk") as a Talos user volume, mounted at
+# /var/mnt/local-path-provisioner. Talos formats it once and finds it again by its partition label, so a disk kept
+# across a VM rebuild is mounted, not formatted. Selected by the fixed WWN the VM script gives it: Proxmox CSI
+# hot-plugs its volumes as disks too, and "any non-system disk" could take one of them.
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: local-path-provisioner
+provisioning:
+  diskSelector:
+    match: 'disk.wwid == "naa.5000c0de00000001"'
+  minSize: 1GiB
+  grow: true

@@ -1,0 +1,22 @@
+# The management cluster: three Talos nodes, all control planes and all schedulable, that run Kamaji and the
+# tenants' control planes and etcds. The API is on a Talos VIP that the node leading etcd holds.
+# Copy the building blocks' patches into all/ (README.md, "Management cluster").
+clusterName: mgmt
+clusterEndpoint: https://192.168.1.135:6443
+
+talosVersion: 1.14.7
+kubernetesVersion: 1.37.3
+
+schematicId: <schematic-id>
+platform: nocloud
+
+nodes:
+  - host: mgmt-1
+    ip: 192.168.1.132
+    role: control-plane
+  - host: mgmt-2
+    ip: 192.168.1.133
+    role: control-plane
+  - host: mgmt-3
+    ip: 192.168.1.134
+    role: control-plane

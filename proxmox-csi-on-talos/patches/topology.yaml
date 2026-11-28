@@ -1,0 +1,8 @@
+# Where the node runs, in the well-known topology labels the Proxmox CSI plugin places volumes by: region is the
+# Proxmox cluster (the `region` in the plugin's config), zone the Proxmox node the VM runs on. A node on another
+# Proxmox node gets its own zone in a per-node patch.
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  topology.kubernetes.io/region: pve
+  topology.kubernetes.io/zone: pve1

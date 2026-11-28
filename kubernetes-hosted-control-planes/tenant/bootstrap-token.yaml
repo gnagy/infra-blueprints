@@ -1,0 +1,17 @@
+# A bootstrap token in the tenant cluster (applied with the tenant's kubeconfig), which workers join with. Kamaji
+# creates the kubeadm join RBAC for the group itself. Make the id and secret with:
+#   echo "$(openssl rand -hex 3).$(openssl rand -hex 8)"   (6 and 16 characters of [a-z0-9])
+# and put them in the worker patch's cluster.token too. Give it an expiry: an existing worker no longer needs it.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bootstrap-token-<id>
+  namespace: kube-system
+type: bootstrap.kubernetes.io/token
+stringData:
+  token-id: <id>
+  token-secret: <secret>
+  expiration: "2026-12-31T00:00:00Z"
+  usage-bootstrap-authentication: "true"
+  usage-bootstrap-signing: "true"
+  auth-extra-groups: system:bootstrappers:kubeadm:default-node-token

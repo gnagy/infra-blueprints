@@ -1,0 +1,18 @@
+# A one-node Talos cluster, configured with topf (https://github.com/postfinance/topf). Run topf from this folder.
+# Patches merge in the order all/ -> control-plane/ -> node/<host>/, files in name order; .yaml.tpl files are Go
+# templates first. Copy the building blocks' patches into all/ (README.md, "Machine config").
+clusterName: k1
+clusterEndpoint: https://192.168.1.120:6443
+
+talosVersion: 1.14.7
+kubernetesVersion: 1.37.3
+
+# The Image Factory schematic of the VM's image (talos-vm-on-proxmox), and its platform: upgrades use the matching
+# nocloud installer.
+schematicId: <schematic-id>
+platform: nocloud
+
+nodes:
+  - host: k1
+    ip: 192.168.1.120
+    role: control-plane

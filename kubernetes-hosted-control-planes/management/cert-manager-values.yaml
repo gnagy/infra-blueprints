@@ -1,0 +1,4 @@
+# cert-manager (chart jetstack/cert-manager v1.21.3): Kamaji's webhook certificate and each tenant's
+# talos-csr-signer certificate.
+crds:
+  enabled: true

@@ -1,0 +1,30 @@
+# The management cluster's platform, in order. Then: kubectl apply -f lb-pool.yaml, and local-path
+# (local-path-on-talos) for the tenants' etcds.
+#   helmfile sync
+repositories:
+  - name: cilium
+    url: https://helm.cilium.io
+  - name: jetstack
+    url: https://charts.jetstack.io
+
+releases:
+  - name: cilium
+    namespace: kube-system
+    chart: cilium/cilium
+    version: 1.20.5
+    # cilium-on-talos/values.yaml without `operator.replicas: 1`, plus lan-load-balancer/cilium/values-l2.yaml
+    values: [cilium-values.yaml]
+  - name: cert-manager
+    namespace: cert-manager
+    createNamespace: true
+    chart: jetstack/cert-manager
+    version: v1.21.3
+    values: [cert-manager-values.yaml]
+    needs: [kube-system/cilium]
+  - name: kamaji
+    namespace: kamaji-system
+    createNamespace: true
+    # helm pull clastix/kamaji --repo https://clastix.github.io/charts --version 0.0.0+latest -d charts
+    chart: ./charts/kamaji-0.0.0+latest.tgz
+    values: [kamaji-values.yaml]
+    needs: [cert-manager/cert-manager]

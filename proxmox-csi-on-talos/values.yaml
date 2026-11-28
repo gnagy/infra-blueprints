@@ -1,0 +1,23 @@
+# Proxmox CSI plugin, chart oci://ghcr.io/sergelogvinov/charts/proxmox-csi-plugin 0.5.16 (plugin v0.22.1).
+# Each PersistentVolume is a zvol on the storage, named vm-<controllerVmID>-pvc-<uuid> and hot-plugged into the
+# VM of the node its pod runs on. The config with the API token is the Secret proxmox-csi-config
+# (setup-proxmox.sh).
+fullnameOverride: proxmox-csi-plugin
+existingConfigSecret: proxmox-csi-config
+existingConfigSecretKey: config.yaml
+storageClass:
+  # Caches and anything rebuildable: the zvol goes with the PVC.
+  - name: scratch
+    storage: local-zfs
+    reclaimPolicy: Delete
+    fstype: xfs
+    cache: none
+    ssd: true
+  # Data that outlives the app and the cluster: the zvol stays when the PVC goes, and a new PV can adopt it by
+  # volumeHandle <region>/<zone>/<storage>/<zvol>.
+  - name: keep
+    storage: local-zfs
+    reclaimPolicy: Retain
+    fstype: xfs
+    cache: none
+    ssd: true

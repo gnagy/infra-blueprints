@@ -1,0 +1,17 @@
+# The cluster's LoadBalancer addresses, a block of four, and the interface that answers ARP for them.
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: lan
+spec:
+  blocks:
+    - start: 192.168.1.136
+      stop: 192.168.1.139
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: lan
+spec:
+  interfaces: ["^eth0$"]
+  loadBalancerIPs: true

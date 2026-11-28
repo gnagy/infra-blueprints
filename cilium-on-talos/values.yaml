@@ -1,0 +1,29 @@
+# Cilium on Talos, chart cilium/cilium 1.20.5. The machine config has no CNI and no kube-proxy
+# (patches/no-cni.yaml, patches/no-kube-proxy.yaml).
+
+# Cilium replaces kube-proxy and reaches the API server through KubePrism, Talos's local load balancer on every
+# node (localhost:7445), so it needs neither the Service network nor a fixed API address.
+kubeProxyReplacement: true
+k8sServiceHost: localhost
+k8sServicePort: 7445
+
+# Pod addresses from each node's podCIDR, which Kubernetes assigns from the cluster's pod range.
+ipam:
+  mode: kubernetes
+
+# Talos mounts cgroup v2 itself, and does not let pods load kernel modules, so SYS_MODULE is dropped.
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+securityContext:
+  capabilities:
+    ciliumAgent: [CHOWN, KILL, NET_ADMIN, NET_RAW, IPC_LOCK, SYS_ADMIN, SYS_RESOURCE, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    cleanCiliumState: [NET_ADMIN, SYS_ADMIN, SYS_RESOURCE]
+
+# Restart the agent and operator when this file changes, so an upgrade with new values takes effect by itself.
+rollOutCiliumPods: true
+operator:
+  rollOutPods: true
+  # One replica on a single-node cluster: the default two would leave one pending. Two or more otherwise.
+  replicas: 1

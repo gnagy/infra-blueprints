@@ -1,0 +1,22 @@
+# The cluster's HTTP entry point with cilium-on-talos/values-gateway.yaml: Envoy listens on the node's own address,
+# port 80. A reverse proxy in front terminates TLS and forwards to http://192.168.1.120:80; HTTPRoutes in any
+# namespace attach to this Gateway and are matched by hostname.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: main
+  namespace: gateway
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: All

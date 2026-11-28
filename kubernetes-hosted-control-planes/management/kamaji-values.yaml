@@ -1,0 +1,10 @@
+# Kamaji (chart clastix/kamaji). The chart is only published as 0.0.0+latest, with the image tag "latest": keep the
+# chart file you installed (helm pull) and pin the image to a weekly edge build.
+image:
+  tag: 26.11.5-edge
+telemetry:
+  disabled: true
+# No shared etcd: every tenant gets a datastore of its own (tenant/etcd-values.yaml), so a restore or a mistake
+# touches one tenant.
+kamaji-etcd:
+  deploy: false

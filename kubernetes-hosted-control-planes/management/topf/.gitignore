@@ -1,0 +1,5 @@
+# Cluster CA keys and tokens, client configs, and rendered machine configs (which contain the secrets).
+secrets.yaml
+talosconfig
+kubeconfig
+output/
