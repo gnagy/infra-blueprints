@@ -125,14 +125,30 @@ commit to the intent log in the main pool, so a small write reaches the SSD twic
 place. Over the life of the test cluster's system disk, the intent log took 0.95 bytes for every byte of data.
 
 None of this needs to survive a crash. After a restart every controller has a new identity and takes its lease again;
-the old lease only makes it wait one lease duration. On ZFS the whole system disk can skip syncs:
+the old lease only makes it wait one lease duration. On ZFS the whole system disk can skip syncs.
+
+The way that stays set is a storage of its own, whose dataset has `sync=disabled`. Every zvol created on it, moved
+to it or recreated there inherits the property, and the VM config shows where the disk lives. Once per Proxmox node
+(the storage definition is cluster-wide, the dataset is per node):
+
+```shell
+zfs create -o sync=disabled rpool/data-nosync
+pvesm add zfspool local-zfs-nosync --pool rpool/data-nosync --content images --sparse 1
+```
+
+Then move the system disk there, with the VM running (about 20 s for a 32 GB disk holding 7 GB):
+
+```shell
+qm disk move 120 scsi0 local-zfs-nosync --delete 1
+```
+
+For a one-off, the property can also be set on the existing zvol, again with the VM running. It is lost whenever the
+disk is recreated or moved, and `zfs inherit sync $DS` undoes it:
 
 ```shell
 DS=$(pvesm path $(qm config 120 | sed -n 's/^scsi0: \([^,]*\).*/\1/p') | sed 's|^/dev/zvol/||')
 zfs set sync=disabled $DS && zfs get sync $DS
 ```
-
-It takes effect at once, with the VM running. `zfs inherit sync $DS` undoes it.
 
 Measured on the test cluster, idle, 5 minutes each way:
 
@@ -213,8 +229,9 @@ reboot"), and some is the CSI volume being attached again. Old pods stay listed 
   when a cluster is created, about 0.8 GB here. It does not shorten an upgrade's outage: the images are already on
   the node, and the outage is the reboot and the waits after it. Worth it only for clusters created often.
 - **Exactly one etcd member:** losing the system disk loses the cluster's state. Keep etcd snapshots off the VM.
-- **`sync=disabled` lives on the zvol, not in Proxmox.** Recreating the disk, moving it to another storage, cloning
-  the VM or migrating it to another node makes a new zvol with the default `sync=standard`. Set it again afterwards.
+- **`sync=disabled` set on a single zvol does not last.** Recreating the disk, moving it to another storage, cloning
+  the VM or migrating it to another node makes a new zvol, which takes its setting from the dataset it lands in.
+  Hence the separate storage: a disk on `local-zfs-nosync` keeps the property, and one moved off it loses it.
 
 ## References
 
