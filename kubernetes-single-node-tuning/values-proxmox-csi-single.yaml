@@ -1,0 +1,23 @@
+# Added to proxmox-csi-on-talos's values, for a cluster with one CSI controller replica.
+# The chart always passes --leader-election to the attacher, provisioner and resizer; these come after it and
+# win. Their leases are never released, so with election on, every restart of the controller pod waited out the
+# whole lease before volumes were attached or created again.
+controller:
+  attacher:
+    args:
+      - --default-fstype=ext4     # the chart's default, repeated because a list replaces it
+      - --leader-election=false
+  provisioner:
+    args:
+      - --default-fstype=ext4
+      - --leader-election=false
+  resizer:
+    args:
+      - --leader-election=false
+# Without election two controller pods must not overlap: stop the old one before the new one starts. Not
+# type: Recreate, because the chart gives the node DaemonSet the same type, and a DaemonSet refuses it.
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1

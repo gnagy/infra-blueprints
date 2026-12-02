@@ -1,10 +1,10 @@
 # CPU power on a Proxmox host
 
-| Kind          | Building block                                                                                                                                   |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Builds on     | Proxmox VE on an Intel CPU with the `intel_pstate` driver and hardware P-states (HWP)                                                            |
-| Verified with | Proxmox VE 9.3 (kernel 7.0), Intel Core i7-12700K, November 2026                                                                                 |
-| Related       | [kubernetes-single-node](../kubernetes-single-node/README.md), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md) |
+| Kind          | Building block                                                                                                                                                                                                                |
+|---------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Builds on     | Proxmox VE on an Intel CPU with the `intel_pstate` driver and hardware P-states (HWP)                                                                                                                                         |
+| Verified with | Proxmox VE 9.3 (kernel 7.0), Intel Core i7-12700K, November 2026                                                                                                                                                              |
+| Related       | [kubernetes-single-node](../kubernetes-single-node/README.md), [kubernetes-hosted-control-planes](../kubernetes-hosted-control-planes/README.md), [kubernetes-single-node-tuning](../kubernetes-single-node-tuning/README.md) |
 
 How to bring an always-on Proxmox host's idle power back down after adding VMs that are never truly idle, such
 as Kubernetes nodes, and what it costs in latency. One setting did almost all of it: the CPU frequency policy.
@@ -30,7 +30,8 @@ idle long enough to repay the cost of getting in and out, so at that rate it cho
 
 The Proxmox default made each wakeup expensive: the `performance` governor with the energy/performance preference
 (EPP) `performance` ran every short burst of work at 3.75 GHz. The wakeups cannot be removed without removing
-nodes, but they can be run slowly.
+nodes, but they can be run slowly. Inside a cluster, fewer lease renewals remove some of them:
+[kubernetes-single-node-tuning](../kubernetes-single-node-tuning/README.md).
 
 ## The setting
 

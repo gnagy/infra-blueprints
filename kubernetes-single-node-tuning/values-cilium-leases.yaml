@@ -1,0 +1,13 @@
+# Added to cilium-on-talos's values: leases renewed every 15 s instead of every 2 s.
+# Both the operator and the L2 announcer hand their lease back when they stop, so a clean restart costs nothing.
+# After a crash the operator waits up to 60 s; the L2 lease is held under the node's name, so on one node the
+# restarted agent takes it back at once.
+l2announcements:
+  leaseDuration: 60s
+  leaseRenewDeadline: 40s
+  leaseRetryPeriod: 15s
+operator:
+  extraArgs:
+    - --leader-election-lease-duration=60s
+    - --leader-election-renew-deadline=40s
+    - --leader-election-retry-period=15s

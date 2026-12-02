@@ -117,66 +117,11 @@ Then the pool ([`lan-load-balancer/cilium/lb-pool.yaml`](../lan-load-balancer/ci
 
 As in [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md), with `CLUSTER=k1 VMIDS=120 CONTROLLER_VMID=9120`.
 
-### 6. Optional: no sync writes on the system disk
+### 6. Optional: tuning
 
-etcd calls `fsync` after every write, and almost all of its writes on an idle cluster are lease renewals: each
-controller with leader election rewrites its lease every 2-5 s to show it is still alive. On ZFS each `fsync` is a
-commit to the intent log in the main pool, so a small write reaches the SSD twice: once in the log and once in
-place. Over the life of the test cluster's system disk, the intent log took 0.95 bytes for every byte of data.
-
-None of this needs to survive a crash. After a restart every controller has a new identity and takes its lease again;
-the old lease only makes it wait one lease duration. On ZFS the whole system disk can skip syncs.
-
-The way that stays set is a storage of its own, whose dataset has `sync=disabled`. Every zvol created on it, moved
-to it or recreated there inherits the property, and the VM config shows where the disk lives. Once per Proxmox node
-(the storage definition is cluster-wide, the dataset is per node):
-
-```shell
-zfs create -o sync=disabled rpool/data-nosync
-pvesm add zfspool local-zfs-nosync --pool rpool/data-nosync --content images --sparse 1
-```
-
-Then move the system disk there, with the VM running (about 20 s for a 32 GB disk holding 7 GB):
-
-```shell
-qm disk move 120 scsi0 local-zfs-nosync --delete 1
-```
-
-For a one-off, the property can also be set on the existing zvol, again with the VM running. It is lost whenever the
-disk is recreated or moved, and `zfs inherit sync $DS` undoes it:
-
-```shell
-DS=$(pvesm path $(qm config 120 | sed -n 's/^scsi0: \([^,]*\).*/\1/p') | sed 's|^/dev/zvol/||')
-zfs set sync=disabled $DS && zfs get sync $DS
-```
-
-Measured on the test cluster, idle, 5 minutes each way:
-
-|                                             | `sync=standard` | `sync=disabled` |
-|---------------------------------------------|-----------------|-----------------|
-| Guest flush, mean                           | 1.09 ms         | 0.13 ms         |
-| etcd update as the API server sees it, mean | 5.75 ms         | 2.86 ms         |
-| Intent-log writes for this disk             | about 90 KB/s   | none            |
-| Intent-log commits on the host              | 71/s            | 60/s            |
-| CPU, wake-ups in the guest                  | unchanged       | unchanged       |
-
-**What it costs.** A crash of the VM or of Talos loses nothing: the data is already in the host's memory. A crash or
-power loss of the host loses the last 5 seconds or so of writes to this disk, and ZFS commits in all-or-nothing
-groups, so the disk comes back as it was at an earlier moment, not torn. etcd and XFS recover from that as from a
-power cut. What can go wrong is outside the disk: something the cluster did in those seconds and then forgot, such as
-a CSI volume created and not recorded, which leaves an orphan to delete.
-
-**Why only the system disk.** It holds etcd, container images, logs, `emptyDir` volumes and the machine config, all
-either rebuilt or cheap to lose. Data that must survive lives elsewhere and keeps `sync=standard`: the local-path
-data disk (`scsi1`) and Proxmox CSI volumes. Keep it that way: a `hostPath` volume into `/var` puts its data on the
-relaxed disk.
-
-**Not `cache=unsafe`.** Proxmox's disk cache mode `unsafe` also drops the guest's flushes, but through the host's page
-cache, which writes back in any order. After a host crash the disk can hold a later write without an earlier one,
-which can corrupt etcd or XFS. The ZFS property keeps the order.
-
-**Not for etcd with members on several hosts.** There a member that loses writes it confirmed breaks the agreement
-between members. A separate log device with power-loss protection is the way to make syncs cheap in that case.
+[kubernetes-single-node-tuning](../kubernetes-single-node-tuning/README.md) makes the idle cluster quieter and its
+restarts quicker: no leader election where one node makes it pointless, longer leases elsewhere, a smaller audit
+log and a system disk without sync writes. Two of its settings are only safe while the cluster has one node.
 
 ## Upgrades
 
@@ -229,9 +174,6 @@ reboot"), and some is the CSI volume being attached again. Old pods stay listed 
   when a cluster is created, about 0.8 GB here. It does not shorten an upgrade's outage: the images are already on
   the node, and the outage is the reboot and the waits after it. Worth it only for clusters created often.
 - **Exactly one etcd member:** losing the system disk loses the cluster's state. Keep etcd snapshots off the VM.
-- **`sync=disabled` set on a single zvol does not last.** Recreating the disk, moving it to another storage, cloning
-  the VM or migrating it to another node makes a new zvol, which takes its setting from the dataset it lands in.
-  Hence the separate storage: a disk on `local-zfs-nosync` keeps the property, and one moved off it loses it.
 
 ## References
 

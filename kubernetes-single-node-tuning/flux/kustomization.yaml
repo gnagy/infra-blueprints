@@ -1,0 +1,25 @@
+# Flux's controllers with leases renewed every 15 s instead of every 2 s. They hand the lease back when they stop,
+# so only a crash costs a wait, of up to 60 s before reconciling again.
+# `flux install` has no flags for this. Export the install and apply it through this Kustomization:
+#   flux install --export > gotk-components.yaml
+#   kubectl apply -k .     (in this folder, next to gotk-components.yaml)
+# With `flux bootstrap`, put the patches into flux-system/kustomization.yaml instead.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gotk-components.yaml
+patches:
+  - target:
+      kind: Deployment
+      namespace: flux-system
+      name: "(source-controller|kustomize-controller|helm-controller|notification-controller)"
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-election-lease-duration=60s
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-election-renew-deadline=40s
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-election-retry-period=15s

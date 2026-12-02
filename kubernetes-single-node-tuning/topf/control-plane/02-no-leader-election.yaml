@@ -1,0 +1,13 @@
+# No leader election for the controller-manager and the scheduler: with one control-plane node there is never a
+# second candidate. Without it they stop renewing a lease (an etcd write and an fsync every few seconds), and a
+# restarted controller-manager starts work at once instead of waiting out the lease its predecessor never released.
+# Only with exactly one control-plane node: two copies without election would both act.
+apiVersion: v1alpha1
+kind: KubeControllerManagerConfig
+extraArgs:
+  leader-elect: "false"
+---
+apiVersion: v1alpha1
+kind: KubeSchedulerConfig
+extraArgs:
+  leader-elect: "false"

@@ -67,6 +67,9 @@ it, which is how a rebuilt cluster gets its data back.
 - **A ZFS snapshot of the VM blocks deleting a volume later:** a VM snapshot covers hot-plugged CSI disks too. Delete
   VM snapshots once an upgrade is known good.
 - **The namespace needs privileged Pod Security**; the node plugin mounts host paths. The script labels it.
+- **The sidecars never release their leases.** A restarted controller pod waits out the old leases (15 s by
+  default) before attaching or creating volumes. With one replica, leader election can go:
+  [kubernetes-single-node-tuning](../kubernetes-single-node-tuning/README.md).
 - **Kept volumes accumulate.** Nothing deletes a `keep` zvol whose PV is gone; list them by the
   `vm-<controllerVmID>-pvc-` prefix and delete deliberately.
 
