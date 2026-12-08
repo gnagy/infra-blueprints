@@ -174,6 +174,13 @@ reboot"), and some is the CSI volume being attached again. Old pods stay listed 
   when a cluster is created, about 0.8 GB here. It does not shorten an upgrade's outage: the images are already on
   the node, and the outage is the reboot and the waits after it. Worth it only for clusters created often.
 - **Exactly one etcd member:** losing the system disk loses the cluster's state. Keep etcd snapshots off the VM.
+- **A rolling update needs room for a second pod.** An app that requests a large share of the node's CPU, for
+  example 2 CPUs Guaranteed on 4 vCPUs, never finishes a rolling update: the surge pod stays Pending while the old
+  one keeps serving, so nothing breaks but every release hangs. Request little CPU (what it uses idle, say 250m),
+  set no CPU limit, and keep the memory request equal to its limit; or use `maxSurge: 0` and accept the gap.
+  Seen with a JVM app that used 2.3 CPUs while starting.
+- **topf declines its own confirmations without a terminal.** From a script or an agent, `topf secrets` and
+  `topf apply` do nothing unless given `--confirm=false`.
 
 ## References
 

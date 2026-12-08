@@ -4,6 +4,10 @@
 # granted and kept.
 gatewayAPI:
   enabled: true
+  # The proxy in front terminates TLS and sets X-Forwarded-Proto: https. Envoy trusts no hop by default and replaces
+  # it with its own listener's scheme, http, so apps build http://<host>:443/ redirects. Trust one hop, the proxy.
+  # A client reaching the node directly can then forge X-Forwarded-*; see README.md, "Pitfalls".
+  xffNumTrustedHops: 1
   hostNetwork:
     enabled: true
 envoy:

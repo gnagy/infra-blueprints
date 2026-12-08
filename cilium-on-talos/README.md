@@ -64,6 +64,14 @@ lowered (`envoy.initialFetchTimeoutSeconds`), at the risk of pods starting befor
 - **A Helm upgrade that times out on `--wait`** can leave the release marked failed although the new pods are
   coming up, for example when old agent pods are slow to terminate. Check the pods, then rerun the same command so
   the release is marked deployed.
+- **Behind a TLS-terminating proxy, Envoy rewrites `X-Forwarded-Proto` to `http`.** With the default
+  `gatewayAPI.xffNumTrustedHops: 0` it trusts no forwarded header and sets the scheme of its own listener, so apps
+  that build absolute URLs (sign-in redirects) produce `http://<host>:443/…`. Host and port come through intact.
+  `xffNumTrustedHops: 1` ([`values-gateway.yaml`](values-gateway.yaml)) trusts the proxy. The setting is global,
+  for every Gateway, and a client that reaches the node directly can then forge the `X-Forwarded-*` headers; that
+  matters only to apps deciding on them (IP allowlists, audit). The alternatives: HTTPS from the proxy to the
+  Gateway, where Envoy sets `https` itself (true scheme, but other headers still forgeable), or limiting who
+  reaches the node (a host firewall). Checked with a pod that echoes its request headers.
 
 ## References
 
