@@ -12,17 +12,18 @@ A blueprint links only to other blueprints in this repository and to upstream do
 
 ## Index
 
-| Blueprint                                                                      | Kind           | What it gives you                                                                        |
-|--------------------------------------------------------------------------------|----------------|------------------------------------------------------------------------------------------|
-| [kubernetes-single-node](kubernetes-single-node/README.md)                     | Setup          | A one-VM Talos Kubernetes cluster: simple, cheap, minutes of downtime per upgrade        |
-| [kubernetes-hosted-control-planes](kubernetes-hosted-control-planes/README.md) | Setup          | Many clusters whose control planes run as pods on one 3-VM management cluster (Kamaji)   |
-| [kubernetes-single-node-tuning](kubernetes-single-node-tuning/README.md)       | Building block | Quieter idle and quicker restarts for a one-node cluster: leases, audit log, sync writes |
-| [talos-vm-on-proxmox](talos-vm-on-proxmox/README.md)                           | Building block | Talos VMs on Proxmox: the image, the VM, its address and its data disk                   |
-| [cilium-on-talos](cilium-on-talos/README.md)                                   | Building block | Cilium as CNI and kube-proxy replacement on Talos                                        |
-| [local-path-on-talos](local-path-on-talos/README.md)                           | Building block | Node-local volumes on a dedicated data disk                                              |
-| [proxmox-csi-on-talos](proxmox-csi-on-talos/README.md)                         | Building block | Volumes as Proxmox disks that follow pods between VMs, with a scoped API token           |
-| [lan-load-balancer](lan-load-balancer/README.md)                               | Building block | LoadBalancer addresses on a flat LAN: Cilium L2, MetalLB L2 or BGP, and which when       |
-| [proxmox-host-cpu-power](proxmox-host-cpu-power/README.md)                     | Building block | Lower idle power on a Proxmox host running Kubernetes VMs, and its latency cost          |
+| Blueprint                                                                      | Kind           | What it gives you                                                                             |
+|--------------------------------------------------------------------------------|----------------|-----------------------------------------------------------------------------------------------|
+| [kubernetes-single-node](kubernetes-single-node/README.md)                     | Setup          | A one-VM Talos Kubernetes cluster: simple, cheap, minutes of downtime per upgrade             |
+| [kubernetes-hosted-control-planes](kubernetes-hosted-control-planes/README.md) | Setup          | Many clusters whose control planes run as pods on one 3-VM management cluster (Kamaji)        |
+| [kubernetes-single-node-tuning](kubernetes-single-node-tuning/README.md)       | Building block | Quieter idle and quicker restarts for a one-node cluster: leases, audit log, sync writes      |
+| [kubernetes-naming-and-labels](kubernetes-naming-and-labels/README.md)         | Building block | One cluster name across every system, app and database names, labels, hostnames, environments |
+| [talos-vm-on-proxmox](talos-vm-on-proxmox/README.md)                           | Building block | Talos VMs on Proxmox: the image, the VM, its address and its data disk                        |
+| [cilium-on-talos](cilium-on-talos/README.md)                                   | Building block | Cilium as CNI and kube-proxy replacement on Talos                                             |
+| [local-path-on-talos](local-path-on-talos/README.md)                           | Building block | Node-local volumes on a dedicated data disk                                                   |
+| [proxmox-csi-on-talos](proxmox-csi-on-talos/README.md)                         | Building block | Volumes as Proxmox disks that follow pods between VMs, with a scoped API token                |
+| [lan-load-balancer](lan-load-balancer/README.md)                               | Building block | LoadBalancer addresses on a flat LAN: Cilium L2, MetalLB L2 or BGP, and which when            |
+| [proxmox-host-cpu-power](proxmox-host-cpu-power/README.md)                     | Building block | Lower idle power on a Proxmox host running Kubernetes VMs, and its latency cost               |
 
 A **setup** is followed from start to finish and ends in something running. A **building block** is one piece
 that several setups use; a setup links to it at the step where it is needed instead of repeating it.
