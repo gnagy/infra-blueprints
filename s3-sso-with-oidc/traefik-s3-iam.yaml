@@ -1,0 +1,31 @@
+# Traefik dynamic configuration on the edge host: the WebUI and the IAM/STS API, both served by the
+# Versity IAM service on this host. Gateways do NOT come through here: they use the private mTLS port.
+# No auth middleware on either: the WebUI signs in itself, and the API authenticates every call.
+http:
+  routers:
+    s3-webui:
+      entryPoints:
+        - websecure
+      rule: "Host(`s3.lab.example.com`)"
+      service: s3-webui
+      middlewares:
+        - lan-only
+      tls: true
+    s3-iam:
+      entryPoints:
+        - websecure
+      rule: "Host(`s3-iam.lab.example.com`)"
+      service: s3-iam
+      middlewares:
+        - lan-only
+      tls: true
+
+  services:
+    s3-webui:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:7078"
+    s3-iam:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:7076"

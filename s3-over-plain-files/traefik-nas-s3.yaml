@@ -1,0 +1,19 @@
+# Traefik dynamic configuration on the reverse proxy: the gateway's S3 API at nas-s3.lab.example.com.
+# No auth middleware: S3 clients sign every request themselves (SigV4) and cannot follow a login redirect.
+# Traefik passes the Host header through unchanged, which the signature covers.
+http:
+  routers:
+    nas-s3:
+      entryPoints:
+        - websecure
+      rule: "Host(`nas-s3.lab.example.com`)"
+      service: nas-s3
+      middlewares:
+        - lan-only        # an IPAllowList middleware for 192.168.1.0/24, defined elsewhere
+      tls: true           # a *.lab.example.com certificate
+
+  services:
+    nas-s3:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.1.20:7070"

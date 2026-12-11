@@ -1,0 +1,169 @@
+---
+# Versity standalone IAM service + WebUI on the edge host (beside the reverse proxy
+# and the identity provider).
+#
+#   ansible-playbook -i inventory versitygw-iam.yml --check --diff
+#   ansible-playbook -i inventory versitygw-iam.yml
+#
+# Listeners:
+#   127.0.0.1:7076     IAM/STS API  -> reverse proxy: https://s3-iam.lab.example.com
+#   127.0.0.1:7078     WebUI        -> reverse proxy: https://s3.lab.example.com
+#   192.168.1.5:7077   private API for gateways, mutual TLS (not through the proxy)
+#
+# Secrets come from an ansible-vault file you create (vault.yml beside this one):
+#   vgw_root_access, vgw_root_secret     the same root account as on every gateway
+#   vgw_pki_ca_crt                       the dedicated CA (make-ca.sh)
+#   vgw_pki_iam_server_crt, _key         this service's certificate
+# What lives inside the IAM (OIDC provider, roles, users) is created through its
+# API; see README.md, step 5.
+- name: Versity IAM
+  hosts: edge
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vault.yml
+
+  vars:
+    vgw_version: 1.12.0
+    vgw_deb_sha256: de6ed467d5e2014d517be50025cfe5510501b3d13002bffb39b6eaf7f608388e
+    vgw_instance: iam
+    vgw_home: /var/lib/versitygw-iam
+    vgw_pki: /etc/versitygw-pki  # /etc/versitygw.d is 0700 root (it holds the root key)
+    vgw_private_port: 192.168.1.5:7077  # an address, not :7077: that would also listen on VPN and bridge interfaces
+    vgw_ui_url: https://s3.lab.example.com
+    vgw_iam_url: https://s3-iam.lab.example.com
+    vgw_gateway_urls:
+      - https://nas-s3.lab.example.com
+    vgw_oidc_issuer: https://auth.lab.example.com
+    vgw_oidc_client_id: versity-webui
+    vgw_oidc_role_arn: arn:aws:iam::000000000000:role/s3-admins
+
+  handlers:
+    - name: Restart versitygw
+      ansible.builtin.systemd_service:
+        name: "versitygw@{{ vgw_instance }}"
+        state: restarted
+        daemon_reload: true
+
+  tasks:
+    - name: Download the package
+      ansible.builtin.get_url:
+        url: "https://github.com/versity/versitygw/releases/download/v{{ vgw_version }}/versitygw_{{ vgw_version }}_linux_amd64.deb"
+        dest: "/var/cache/versitygw_{{ vgw_version }}_linux_amd64.deb"
+        checksum: "sha256:{{ vgw_deb_sha256 }}"
+        mode: "0644"
+
+    - name: Install the package
+      ansible.builtin.apt:
+        deb: "/var/cache/versitygw_{{ vgw_version }}_linux_amd64.deb"
+      notify: Restart versitygw
+      ignore_errors: "{{ ansible_check_mode }}"  # nothing downloaded in check mode
+
+    - name: Group
+      ansible.builtin.group:
+        name: versitygw
+        system: true
+
+    - name: User
+      ansible.builtin.user:
+        name: versitygw
+        group: versitygw
+        system: true
+        shell: /usr/sbin/nologin
+        home: "{{ vgw_home }}"
+        create_home: false
+
+    - name: State directory
+      ansible.builtin.file:
+        path: "{{ vgw_home }}"
+        state: directory
+        owner: versitygw
+        group: versitygw
+        mode: "0700"
+
+    - name: PKI directory
+      ansible.builtin.file:
+        path: "{{ vgw_pki }}"
+        state: directory
+        owner: root
+        group: versitygw
+        mode: "0750"
+
+    - name: PKI files
+      ansible.builtin.copy:
+        dest: "{{ vgw_pki }}/{{ item.name }}"
+        content: "{{ item.content }}"
+        owner: root
+        group: versitygw
+        mode: "{{ item.mode }}"
+      loop:
+        - { name: ca.crt, content: "{{ vgw_pki_ca_crt }}", mode: "0644" }
+        - { name: iam.crt, content: "{{ vgw_pki_iam_server_crt }}", mode: "0644" }
+        - { name: iam.key, content: "{{ vgw_pki_iam_server_key }}", mode: "0640" }
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+      notify: Restart versitygw
+
+    - name: Configuration
+      ansible.builtin.copy:
+        dest: "/etc/versitygw.d/{{ vgw_instance }}.conf"
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          VGW_BACKEND=iam
+          VGW_IAM_DIR={{ vgw_home }}
+          ROOT_ACCESS_KEY_ID={{ vgw_root_access }}
+          ROOT_SECRET_ACCESS_KEY={{ vgw_root_secret }}
+          VGW_PORT=127.0.0.1:7076
+          VGW_REGION=us-east-1
+          VGW_CORS_ALLOW_ORIGIN={{ vgw_ui_url }}
+          VGW_IAM_PRIVATE_PORTS={{ vgw_private_port }}
+          VGW_IAM_PRIVATE_CERT={{ vgw_pki }}/iam.crt
+          VGW_IAM_PRIVATE_CERT_KEY={{ vgw_pki }}/iam.key
+          VGW_IAM_PRIVATE_CLIENT_CA={{ vgw_pki }}/ca.crt
+          # The identity provider resolves to a LAN address; TLS is still verified.
+          VGW_IAM_OIDC_ALLOW_PRIVATE_ENDPOINTS=true
+          VGW_WEBUI_PORT=127.0.0.1:7078
+          VGW_WEBUI_NO_TLS=true
+          VGW_WEBUI_GATEWAYS={{ vgw_gateway_urls | join(',') }}
+          VGW_WEBUI_IAM_GATEWAYS={{ vgw_iam_url }}
+          VGW_WEBUI_OIDC_ISSUER={{ vgw_oidc_issuer }}
+          VGW_WEBUI_OIDC_CLIENT_ID={{ vgw_oidc_client_id }}
+          VGW_WEBUI_OIDC_ROLE_ARN={{ vgw_oidc_role_arn }}
+          VGW_WEBUI_OIDC_SCOPES=openid profile email groups
+          VGW_WEBUI_OIDC_LABEL=Sign in with Authelia
+      no_log: true
+      notify: Restart versitygw
+
+    - name: Service drop-in directory
+      ansible.builtin.file:
+        path: "/etc/systemd/system/versitygw@{{ vgw_instance }}.service.d"
+        state: directory
+        mode: "0755"
+
+    - name: Service drop-in (non-root, read-only filesystem)
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/versitygw@{{ vgw_instance }}.service.d/override.conf"
+        mode: "0644"
+        content: |
+          [Service]
+          User=versitygw
+          Group=versitygw
+          WorkingDirectory={{ vgw_home }}
+          NoNewPrivileges=true
+          PrivateTmp=true
+          ProtectHome=true
+          ProtectSystem=strict
+          ReadWritePaths={{ vgw_home }}
+      notify: Restart versitygw
+
+    - name: Service enabled and running
+      ansible.builtin.systemd_service:
+        name: "versitygw@{{ vgw_instance }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"  # the unit comes with the package

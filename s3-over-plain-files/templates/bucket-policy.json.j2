@@ -1,0 +1,21 @@
+{%- set statements = [] -%}
+{%- if item.readers | default([]) -%}
+{%-   set _ = statements.append({
+        "Sid": "readers",
+        "Effect": "Allow",
+        "Principal": {"AWS": item.readers},
+        "Action": ["s3:GetObject", "s3:ListBucket"],
+        "Resource": ["arn:aws:s3:::" ~ item.name, "arn:aws:s3:::" ~ item.name ~ "/*"]
+      }) -%}
+{%- endif -%}
+{%- if item.anonymous_read | default(false) -%}
+{#    "*" must stand alone in a Principal, so anonymous reads are their own statement #}
+{%-   set _ = statements.append({
+        "Sid": "anonymous-read",
+        "Effect": "Allow",
+        "Principal": "*",
+        "Action": ["s3:GetObject", "s3:ListBucket"],
+        "Resource": ["arn:aws:s3:::" ~ item.name, "arn:aws:s3:::" ~ item.name ~ "/*"]
+      }) -%}
+{%- endif -%}
+{{ {"Version": "2012-10-17", "Statement": statements} | to_nice_json }}

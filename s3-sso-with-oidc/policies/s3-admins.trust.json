@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "admins-by-subject",
+      "Effect": "Allow",
+      "Principal": { "Federated": "arn:aws:iam::000000000000:oidc-provider/auth.lab.example.com" },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "auth.lab.example.com:aud": "versity-webui",
+          "auth.lab.example.com:sub": "00000000-0000-0000-0000-000000000000"
+        }
+      }
+    }
+  ]
+}

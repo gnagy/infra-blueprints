@@ -1,0 +1,275 @@
+---
+# Versity Gateway (S3 over plain files) on a NAS host or container.
+#
+#   ansible-playbook -i inventory versitygw-gateway.yml --check --diff
+#   ansible-playbook -i inventory versitygw-gateway.yml
+#
+# Secrets come from an ansible-vault file you create (vault.yml beside this one):
+#   vgw_root_access, vgw_root_secret          root account, administration only
+#   vgw_users: [{access, secret, role}]       app accounts, internal IAM only
+#   vgw_pki_ca_crt, vgw_pki_gateway_crt,      client certificate, standalone IAM only
+#   vgw_pki_gateway_key                       (s3-sso-with-oidc)
+- name: Versity Gateway
+  hosts: nas
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vault.yml
+
+  vars:
+    vgw_version: 1.12.0
+    vgw_deb_sha256: de6ed467d5e2014d517be50025cfe5510501b3d13002bffb39b6eaf7f608388e
+    vgw_instance: nas
+    vgw_home: /var/lib/versitygw
+    vgw_root: /srv/s3
+    vgw_port: ":7070"
+    vgw_admin_port: "127.0.0.1:7071"
+    vgw_trusted_proxies: 192.168.1.5          # the reverse proxy
+    vgw_rw_paths: []                          # targets of read-write buckets
+    # internal: accounts in a file on this host (vgw_users).
+    # standalone: accounts in a Versity IAM service (s3-sso-with-oidc).
+    vgw_iam: internal
+    vgw_iam_endpoint: edge.lab.example.com:7077
+    vgw_pki: /etc/versitygw-pki               # /etc/versitygw.d is 0700 root
+    vgw_cors_origin: ""                       # the WebUI's origin, if it is elsewhere
+    # The bucket register: what is exposed, and to whom. `readers` are access keys
+    # (internal IAM) or user ARNs (standalone); `anonymous_read` lets unsigned
+    # requests read and list. A bucket with `target` is a symlink to an existing
+    # directory; one without is a new directory under vgw_root.
+    vgw_buckets:
+      - name: movies
+        target: /mnt/data/media/movies
+        readers: []
+        anonymous_read: true
+    vgw_users: []
+
+  handlers:
+    - name: Restart versitygw
+      ansible.builtin.systemd_service:
+        name: "versitygw@{{ vgw_instance }}"
+        state: restarted
+        daemon_reload: true
+
+  tasks:
+    - name: Download the package
+      ansible.builtin.get_url:
+        url: "https://github.com/versity/versitygw/releases/download/v{{ vgw_version }}/versitygw_{{ vgw_version }}_linux_amd64.deb"
+        dest: "/var/cache/versitygw_{{ vgw_version }}_linux_amd64.deb"
+        checksum: "sha256:{{ vgw_deb_sha256 }}"
+        mode: "0644"
+
+    - name: Install the package
+      ansible.builtin.apt:
+        deb: "/var/cache/versitygw_{{ vgw_version }}_linux_amd64.deb"
+      notify: Restart versitygw
+      ignore_errors: "{{ ansible_check_mode }}"  # nothing downloaded in check mode
+
+    - name: Group
+      ansible.builtin.group:
+        name: versitygw
+        system: true
+
+    - name: User
+      ansible.builtin.user:
+        name: versitygw
+        group: versitygw
+        system: true
+        shell: /usr/sbin/nologin
+        home: "{{ vgw_home }}"
+        create_home: false
+
+    - name: State directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: versitygw
+        group: versitygw
+        mode: "0700"
+      loop: "{{ [vgw_home, vgw_home ~ '/sidecar'] + ([vgw_home ~ '/iam'] if vgw_iam == 'internal' else []) }}"
+
+    - name: Gateway root
+      ansible.builtin.file:
+        path: "{{ vgw_root }}"
+        state: directory
+        owner: versitygw
+        group: versitygw
+        mode: "0750"
+
+    - name: Buckets on existing directories (symlinks)
+      ansible.builtin.file:
+        src: "{{ item.target }}"
+        dest: "{{ vgw_root }}/{{ item.name }}"
+        state: link
+        owner: versitygw
+        group: versitygw
+        follow: false
+      loop: "{{ vgw_buckets | selectattr('target', 'defined') }}"
+      loop_control:
+        label: "{{ item.name }} -> {{ item.target }}"
+
+    - name: New buckets (directories)
+      ansible.builtin.file:
+        path: "{{ vgw_root }}/{{ item.name }}"
+        state: directory
+        owner: versitygw
+        group: versitygw
+        mode: "0750"
+      loop: "{{ vgw_buckets | rejectattr('target', 'defined') }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: PKI directory
+      ansible.builtin.file:
+        path: "{{ vgw_pki }}"
+        state: directory
+        owner: root
+        group: versitygw
+        mode: "0750"
+      when: vgw_iam == 'standalone'
+
+    - name: Client certificate for the IAM service
+      ansible.builtin.copy:
+        dest: "{{ vgw_pki }}/{{ item.name }}"
+        content: "{{ item.content }}"
+        owner: root
+        group: versitygw
+        mode: "{{ item.mode }}"
+      loop:
+        - { name: ca.crt, content: "{{ vgw_pki_ca_crt | default('') }}", mode: "0644" }
+        - { name: gateway.crt, content: "{{ vgw_pki_gateway_crt | default('') }}", mode: "0644" }
+        - { name: gateway.key, content: "{{ vgw_pki_gateway_key | default('') }}", mode: "0640" }
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+      when: vgw_iam == 'standalone'
+      notify: Restart versitygw
+
+    - name: Configuration
+      ansible.builtin.copy:
+        dest: "/etc/versitygw.d/{{ vgw_instance }}.conf"
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          VGW_BACKEND=posix
+          VGW_BACKEND_ARG={{ vgw_root }}
+          ROOT_ACCESS_KEY_ID={{ vgw_root_access }}
+          ROOT_SECRET_ACCESS_KEY={{ vgw_root_secret }}
+          VGW_PORT={{ vgw_port }}
+          VGW_ADMIN_PORT={{ vgw_admin_port }}
+          VGW_REGION=us-east-1
+          VGW_META_SIDECAR={{ vgw_home }}/sidecar
+          VGW_BUCKET_LINKS=true
+          VGW_CLIENT_IP_HEADER=X-Forwarded-For
+          VGW_TRUSTED_PROXIES={{ vgw_trusted_proxies }}
+          {% if vgw_iam == 'internal' %}
+          VGW_IAM_DIR={{ vgw_home }}/iam
+          {% else %}
+          VGW_IAM_STANDALONE_ENDPOINT={{ vgw_iam_endpoint }}
+          VGW_IAM_STANDALONE_CLIENT_CERT={{ vgw_pki }}/gateway.crt
+          VGW_IAM_STANDALONE_CLIENT_CERT_KEY={{ vgw_pki }}/gateway.key
+          VGW_IAM_STANDALONE_SERVER_CA={{ vgw_pki }}/ca.crt
+          {% endif %}
+          {% if vgw_cors_origin %}
+          VGW_CORS_ALLOW_ORIGIN={{ vgw_cors_origin }}
+          {% endif %}
+      no_log: true
+      notify: Restart versitygw
+
+    - name: Service drop-in directory
+      ansible.builtin.file:
+        path: "/etc/systemd/system/versitygw@{{ vgw_instance }}.service.d"
+        state: directory
+        mode: "0755"
+
+    - name: Service drop-in (non-root, read-only filesystem)
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/versitygw@{{ vgw_instance }}.service.d/override.conf"
+        mode: "0644"
+        content: |
+          [Service]
+          User=versitygw
+          Group=versitygw
+          WorkingDirectory={{ vgw_home }}
+          NoNewPrivileges=true
+          PrivateTmp=true
+          ProtectHome=true
+          ProtectSystem=strict
+          ReadWritePaths={{ ([vgw_home, vgw_root] + vgw_rw_paths) | join(' ') }}
+      notify: Restart versitygw
+
+    - name: Service enabled and running
+      ansible.builtin.systemd_service:
+        name: "versitygw@{{ vgw_instance }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"  # the unit comes with the package
+
+    - name: Flush handlers before using the admin API
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for the admin port
+      ansible.builtin.wait_for:
+        host: "{{ vgw_admin_port.split(':')[0] }}"
+        port: "{{ vgw_admin_port.split(':')[1] }}"
+        timeout: 30
+      when: not ansible_check_mode
+
+    - name: Existing accounts
+      ansible.builtin.command: versitygw admin list-users
+      environment: &admin_env
+        ADMIN_ACCESS_KEY_ID: "{{ vgw_root_access }}"
+        ADMIN_SECRET_ACCESS_KEY: "{{ vgw_root_secret }}"
+        ADMIN_ENDPOINT_URL: "http://{{ vgw_admin_port }}"
+      register: vgw_existing_users
+      changed_when: false
+      check_mode: false
+      failed_when: false
+      when: vgw_iam == 'internal'
+
+    - name: Accounts (internal IAM)
+      ansible.builtin.command: >-
+        versitygw admin create-user
+        --access {{ item.access }} --secret {{ item.secret }} --role {{ item.role }}
+      environment: *admin_env
+      loop: "{{ vgw_users }}"
+      when: vgw_iam == 'internal' and item.access not in (vgw_existing_users.stdout | default(''))
+      no_log: true
+
+    - name: Existing buckets
+      ansible.builtin.command: versitygw admin list-buckets
+      environment: *admin_env
+      register: vgw_existing_buckets
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    # A directory the gateway did not create has no owner, and every request to it
+    # fails until it has one. Changing the owner deletes the bucket policy, so the
+    # policy is applied after.
+    - name: Adopt buckets (owner = root account)
+      ansible.builtin.command: >-
+        versitygw admin change-bucket-owner --bucket {{ item.name }} --owner {{ vgw_root_access }}
+      environment: *admin_env
+      loop: "{{ vgw_buckets }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: (vgw_existing_buckets.stdout | default('')) is not search('(?m)^\\s*' ~ item.name ~ '\\s+' ~ vgw_root_access)
+
+    - name: Bucket policies
+      ansible.builtin.shell: >-
+        printf '%s' "$POLICY" |
+        curl -sS --fail-with-body -X PUT --data-binary @-
+        --aws-sigv4 "aws:amz:us-east-1:s3" --user "$ACCESS:$SECRET"
+        "http://127.0.0.1{{ vgw_port }}/{{ item.name }}?policy"
+      environment:
+        ACCESS: "{{ vgw_root_access }}"
+        SECRET: "{{ vgw_root_secret }}"
+        POLICY: "{{ lookup('ansible.builtin.template', 'bucket-policy.json.j2') }}"
+      loop: "{{ vgw_buckets }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      when: not ansible_check_mode and ((item.readers | default([])) or (item.anonymous_read | default(false)))
