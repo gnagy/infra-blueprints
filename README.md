@@ -17,6 +17,7 @@ A blueprint links only to other blueprints in this repository and to upstream do
 | [kubernetes-single-node](kubernetes-single-node/README.md)                     | Setup          | A one-VM Talos Kubernetes cluster: simple, cheap, minutes of downtime per upgrade             |
 | [kubernetes-hosted-control-planes](kubernetes-hosted-control-planes/README.md) | Setup          | Many clusters whose control planes run as pods on one 3-VM management cluster (Kamaji)        |
 | [kubernetes-single-node-tuning](kubernetes-single-node-tuning/README.md)       | Building block | Quieter idle and quicker restarts for a one-node cluster: leases, audit log, sync writes      |
+| [kubernetes-oidc-on-talos](kubernetes-oidc-on-talos/README.md)                 | Building block | People sign in with the identity provider; kubectl and web UIs act as them, RBAC by group     |
 | [kubernetes-naming-and-labels](kubernetes-naming-and-labels/README.md)         | Building block | One cluster name across every system, app and database names, labels, hostnames, environments |
 | [talos-vm-on-proxmox](talos-vm-on-proxmox/README.md)                           | Building block | Talos VMs on Proxmox: the image, the VM, its address and its data disk                        |
 | [cilium-on-talos](cilium-on-talos/README.md)                                   | Building block | Cilium as CNI and kube-proxy replacement on Talos                                             |

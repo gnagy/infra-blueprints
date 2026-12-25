@@ -123,6 +123,11 @@ As in [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md), with `CLUSTER=k
 restarts quicker: no leader election where one node makes it pointless, longer leases elsewhere, a smaller audit
 log and a system disk without sync writes. Two of its settings are only safe while the cluster has one node.
 
+### 7. Optional: signing in with OIDC
+
+[kubernetes-oidc-on-talos](../kubernetes-oidc-on-talos/README.md) lets people sign in with the lab's identity
+provider and gives them rights by group, so the admin kubeconfig from step 2 is left for break-glass.
+
 ## Upgrades
 
 Talos and Kubernetes are upgraded separately. Before a Talos upgrade, take an etcd snapshot

@@ -249,6 +249,9 @@ the 12 minutes without a control plane; repointing the workers and restarting th
 
 ## Not covered
 
+- Signing in with OIDC: [kubernetes-oidc-on-talos](../kubernetes-oidc-on-talos/README.md) does it with a Talos
+  patch; a Kamaji tenant's API server would need the same `AuthenticationConfiguration` through its
+  `TenantControlPlane`.
 - Scheduled, off-host backups: `backup.sh` runs by hand.
 - GitOps for the management cluster's platform.
 - Cluster API: tenants and workers here are made by hand and scripts. Cozystack drives the same parts with Cluster

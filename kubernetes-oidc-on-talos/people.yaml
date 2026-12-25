@@ -1,0 +1,35 @@
+# People's access, by the identity provider's groups (prefixed with the issuer's name, `lab-authelia:`, by 04-oidc.yaml). A group nobody is in
+# grants nothing.
+#
+#   admins   cluster-admin
+#   viewers  view: read everything except Secrets, plus Flux and Argo CD objects (gitops-view below)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: lab-authelia-admins }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin }
+subjects: [{ apiGroup: rbac.authorization.k8s.io, kind: Group, name: "lab-authelia:admins" }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: lab-authelia-viewers }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view }
+subjects: [{ apiGroup: rbac.authorization.k8s.io, kind: Group, name: "lab-authelia:viewers" }]
+---
+# Flux and Argo CD objects for the built-in `view` role (and so for `edit` and `admin`, which include it): the
+# aggregation label adds these rules to it. Neither project's install does that by itself. Leave out the groups of
+# a tool you do not run.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: gitops-view
+  labels: { rbac.authorization.k8s.io/aggregate-to-view: "true" }
+rules:
+  - apiGroups:
+      - argoproj.io
+      - source.toolkit.fluxcd.io
+      - kustomize.toolkit.fluxcd.io
+      - helm.toolkit.fluxcd.io
+      - notification.toolkit.fluxcd.io
+      - image.toolkit.fluxcd.io
+    resources: ["*"]
+    verbs: [get, list, watch]

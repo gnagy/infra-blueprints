@@ -1,0 +1,31 @@
+# The kubectl client for cluster k1, as it goes under identity_providers.oidc in Authelia's configuration.yml.
+# Other identity providers need the same: a public client, PKCE with S256, loopback redirects, and the
+# username and groups in the ID Token.
+identity_providers:
+  oidc:
+    claims_policies:
+      # Authelia puts only a minimal set of claims in the ID Token and the rest in userinfo, which the API server
+      # never asks. Kubernetes reads the user and the groups from the ID Token, so put them back for its clients.
+      kubernetes:
+        id_token: [preferred_username, groups, email, name]
+    clients:
+      # One client per cluster and app, named k8s-<cluster>-<app>: the client ID becomes the token's audience.
+      - client_id: 'k8s-k1-kubectl'
+        client_name: 'kubectl (k1)'
+        claims_policy: 'kubernetes'
+        public: true
+        consent_mode: 'implicit'
+        authorization_policy: 'one_factor'
+        require_pkce: true
+        pkce_challenge_method: 'S256'
+        # kubelogin listens on the first free one of these ports.
+        redirect_uris:
+          - 'http://localhost:8000'
+          - 'http://localhost:18000'
+        # No offline_access and no refresh_token grant: Authelia asks for consent every time it issues a refresh
+        # token, whatever consent_mode says. kubelogin gets a new token through the browser when this one expires,
+        # and the Authelia session answers without asking.
+        scopes: [openid, profile, email, groups]
+        response_types: [code]
+        grant_types: [authorization_code]
+        token_endpoint_auth_method: 'none'
