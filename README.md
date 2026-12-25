@@ -60,3 +60,7 @@ that several setups use; a setup links to it at the step where it is needed inst
 Write it for someone who has never seen the original setup: no host names, addresses, accounts or paths from it.
 When a second blueprint would repeat a part of an existing one, move that part into a building block and link
 to it from both.
+
+## License
+
+[Apache License 2.0](LICENSE).
