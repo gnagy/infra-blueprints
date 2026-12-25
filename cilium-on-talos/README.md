@@ -64,6 +64,18 @@ lowered (`envoy.initialFetchTimeoutSeconds`), at the risk of pods starting befor
 - **A Helm upgrade that times out on `--wait`** can leave the release marked failed although the new pods are
   coming up, for example when old agent pods are slow to terminate. Check the pods, then rerun the same command so
   the release is marked deployed.
+- **The operator can switch Gateway API off for good** (Cilium 1.20.5 and earlier). It checks for the Gateway API
+  CRDs once, at start. If the API server answers that check with an error Cilium does not count as transient, it
+  logs `Required GatewayAPI resources are not found` and runs on without its Gateway controller. Through KubePrism,
+  a restarting API server shows up as EOF, which is one of those errors. Existing routes keep working; new and
+  changed routes, and Gateway certificates, are silently ignored. With one control-plane node, every API server
+  restart (a config change, a Kubernetes upgrade, a reboot) opens the window, and it was reproduced by killing the
+  API server and the operator together: two times in three. A restart of the operator fixes it. Until a release
+  carries the fix, [`gateway-watch.yaml`](gateway-watch.yaml) does that by itself. It follows the operator's log
+  rather than polling, restarts it when the line appears and the CRDs exist, at most once every 5 minutes, and
+  costs one idle pod. Delete it after upgrading. Upstream:
+  [cilium#48083](https://github.com/cilium/cilium/issues/48083), fix
+  [cilium#49559](https://github.com/cilium/cilium/pull/49559).
 - **Behind a TLS-terminating proxy, Envoy rewrites `X-Forwarded-Proto` to `http`.** With the default
   `gatewayAPI.xffNumTrustedHops: 0` it trusts no forwarded header and sets the scheme of its own listener, so apps
   that build absolute URLs (sign-in redirects) produce `http://<host>:443/…`. Host and port come through intact.

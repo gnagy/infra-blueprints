@@ -1,0 +1,141 @@
+# Restarts the Cilium operator when it has switched its Gateway API controller off by mistake.
+#
+# Cilium 1.20.5 and earlier check for the Gateway API CRDs once, when the operator starts. If the API server answers
+# that check with anything but a few known transient errors (through KubePrism a restarting API server shows up as
+# EOF), the operator logs "Required GatewayAPI resources are not found" and runs on without Gateway API: existing
+# routes keep working, new and changed HTTPRoutes and Gateway certificates are silently ignored. On one node every
+# API server restart (a Talos config change, upgrade-k8s, a reboot, a power cut) opens that window.
+# Upstream: https://github.com/cilium/cilium/issues/48083, fix https://github.com/cilium/cilium/pull/49559.
+# DELETE IT (kubectl delete -f) once Cilium runs a release with that fix.
+#
+# The watcher follows the current operator container's log from its start and waits; it does not poll. When the
+# line appears, the CRDs exist, and it has not restarted the operator in the last 5 minutes, it restarts it.
+# When the log stream ends (operator restarted, API server gone) it follows again after 5 s.
+# kubectl comes from the official distroless image, mounted as an image volume into busybox (Kubernetes image
+# volumes; verified on 1.37 with containerd on Talos 1.14).
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: cilium-gateway-watch, namespace: kube-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: cilium-gateway-watch, namespace: kube-system }
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]   # kubectl logs reads the pod before its log
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [cilium-operator]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: cilium-gateway-watch, namespace: kube-system }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: cilium-gateway-watch }
+subjects: [{ kind: ServiceAccount, name: cilium-gateway-watch, namespace: kube-system }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: cilium-gateway-watch }
+rules:
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    resourceNames: [gatewayclasses.gateway.networking.k8s.io, httproutes.gateway.networking.k8s.io]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: cilium-gateway-watch }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cilium-gateway-watch }
+subjects: [{ kind: ServiceAccount, name: cilium-gateway-watch, namespace: kube-system }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: cilium-gateway-watch, namespace: kube-system }
+data:
+  watch.sh: |
+    #!/bin/sh
+    # See gateway-watch.yaml (cilium-on-talos) for why this exists.
+    PATH=/kubectl/bin:$PATH
+    MSG='Required GatewayAPI resources are not found'
+    NS=kube-system
+    last=0
+    log() { echo "$(date -u +%FT%TZ) $*"; }
+    mkfifo /tmp/log
+    log "watching cilium-operator"
+    while :; do
+      # The newest running operator pod; during a rollout the old one may still be listed.
+      pod=$(kubectl -n $NS get pod -l name=cilium-operator --field-selector=status.phase=Running \
+              --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}' 2>/dev/null)
+      if [ -z "$pod" ]; then sleep 5; continue; fi
+      # Follow the current container's log from its start: a line logged before we got here still counts.
+      kubectl -n $NS logs -f "$pod" -c cilium-operator > /tmp/log 2>/dev/null &
+      kp=$!
+      hit=
+      while IFS= read -r line; do
+        case "$line" in *"$MSG"*) hit=1; break ;; esac
+      done < /tmp/log
+      kill $kp 2>/dev/null; wait $kp 2>/dev/null
+      if [ -n "$hit" ]; then
+        now=$(date +%s)
+        if ! kubectl get crd gatewayclasses.gateway.networking.k8s.io httproutes.gateway.networking.k8s.io >/dev/null 2>&1; then
+          log "$pod: Gateway API off, but the CRDs are really missing (or the API is down); not restarting"
+        elif [ $((now - last)) -lt 300 ]; then
+          log "$pod: Gateway API off again within 5 minutes of the last restart; waiting"
+        else
+          log "$pod: Gateway API off although the CRDs exist (cilium#48083); restarting cilium-operator"
+          kubectl -n $NS rollout restart deploy/cilium-operator && last=$now
+        fi
+        sleep 30   # let the new pod come up before following it
+      fi
+      sleep 5
+    done
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: cilium-gateway-watch, namespace: kube-system }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: cilium-gateway-watch } }
+  template:
+    metadata: { labels: { app: cilium-gateway-watch } }
+    spec:
+      serviceAccountName: cilium-gateway-watch
+      priorityClassName: system-cluster-critical
+      tolerations: [{ operator: Exists }]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: watch
+          image: busybox:1.37
+          command: [sh, /script/watch.sh]
+          # kubectl keeps its discovery cache under $HOME; the root filesystem is read-only.
+          env: [{ name: HOME, value: /tmp }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 1m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          volumeMounts:
+            - { name: script, mountPath: /script }
+            - { name: kubectl, mountPath: /kubectl }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: script
+          configMap: { name: cilium-gateway-watch }
+        # The official kubectl image (distroless, /bin/kubectl), mounted read-only. Keep its minor version
+        # within one of the cluster's.
+        - name: kubectl
+          image:
+            reference: registry.k8s.io/kubectl:v1.37.2
+            pullPolicy: IfNotPresent
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
