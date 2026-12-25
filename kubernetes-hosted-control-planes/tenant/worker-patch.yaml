@@ -1,0 +1,16 @@
+# Patches for the tenant's worker config, on top of `talosctl gen config --output-types worker` (README.md, "Workers"),
+# plus talos-vm-on-proxmox/patches/resolver.yaml and proxmox-csi-on-talos/patches/topology.yaml in patches/. Not
+# cilium-on-talos's patches: Talos refuses them on workers, and the tenant has no kube-proxy or CNI of Kamaji's anyway.
+# The hostname is set per worker by make-worker-config.sh.
+cluster:
+  token: <id>.<secret>                       # the bootstrap token (bootstrap-token.yaml)
+---
+apiVersion: v1alpha1
+kind: KubeNetworkConfig                      # the tenant's ranges, as in tenant.yaml
+podSubnets: [ 10.245.0.0/16 ]
+serviceSubnets: [ 10.97.0.0/16 ]
+---
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: factory.talos.dev/nocloud-installer/<schematic-id>:v1.14.7

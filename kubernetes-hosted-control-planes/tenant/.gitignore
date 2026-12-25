@@ -1,5 +1,7 @@
 # Generated per tenant: the workers' Talos secrets, rendered worker configs, client configs.
 secrets.yaml
 worker-*.yaml
+# The template is tracked; do not commit it with a real bootstrap token in it.
+!worker-patch.yaml
 talosconfig
 kubeconfig

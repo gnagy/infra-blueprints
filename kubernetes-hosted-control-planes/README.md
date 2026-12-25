@@ -155,6 +155,7 @@ management cluster's kubeconfig or the tenant's as each step needs.
    topology patches from the building blocks into `tenant/patches/` (not Cilium's: Talos refuses its kube-proxy
    document on workers), then [`./make-worker-config.sh`](tenant/make-worker-config.sh). It fetches the tenant's CA
    from the management cluster and writes `worker-<host>.yaml` per worker and a `talosconfig`.
+   `worker-patch.yaml` is tracked as a template: do not commit it with the real token in it.
 
 8. **Worker VMs**, with [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md), then
    `talosctl apply-config --insecure -n <ip> -e <ip> --file worker-<host>.yaml`. A worker joined about 10 s after its
