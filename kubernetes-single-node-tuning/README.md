@@ -176,9 +176,41 @@ talosctl -n 192.168.1.120 -e 192.168.1.120 restart --namespace cri <id>
 
 Without leader election (section 1) this costs a few seconds of controllers not running.
 
+## 7. A quicker start
+
+After a reboot most of the time goes to waiting, not to work. Two files cut it; use both:
+
+- **[`topf/control-plane/05-static-pod-check.yaml`](topf/control-plane/05-static-pod-check.yaml)**, applied like
+  section 1. The kubelet looks for the control plane's static pods once, just before Talos offers them, and then not
+  again for 20 s. Now it looks every second.
+- **[`values-cilium-start.yaml`](values-cilium-start.yaml)**, with cilium-on-talos's values. It has two settings:
+  - **A 5 s Envoy timeout instead of 30 s.** With Gateway API on, every pod's network waits for Envoy, and Envoy
+    waits for the Gateway's backends, which are among those pods. Only the timeout ends that.
+  - **A higher limit on new pod networks.** Cilium sets up 4 at a time and refuses the rest after 15 s
+    (`429 putEndpointIdTooManyRequests`). The kubelet retries with growing delays, which cost CoreDNS, CSI and Flux
+    another minute or two. It does not happen on every start.
+
+Measured from `qm start` until every pod was ready, each row added to the one above, one run per number:
+
+| Settings                | Test cluster | Pods refused a network | Cluster with an app and PostgreSQL |
+|-------------------------|--------------|------------------------|------------------------------------|
+| Defaults                | 205 s, 292 s | 0, several             | 339 s                              |
+| Static pod check at 1 s | 278 s        | 14                     | not measured                       |
+| Higher network limit    | 199 s        | 0                      | not measured                       |
+| 5 s Envoy timeout       | 116 s, 117 s | 0                      | 116 s                              |
+
+The 292 s and 339 s starts came right after a reboot of the Proxmox host, with other guests starting too.
+
+**What it costs.** The Gateway answers 503 while its backends start: for about 13 s on the test cluster, and until
+each app was ready on the other. Kubernetes network policies held: a pod under a default-deny policy never answered
+in 143 probes through a start. L7 policies, which Envoy itself enforces, were not tested.
+
+What can still take longer is Flux's source-controller, which may wait out its own 60 s lease from before the
+restart. Only syncing waits for it.
+
 ## Not measured yet
 
-How much these settings shorten the app outage of a node reboot or Talos upgrade (2 min 26 s in
+How much these settings shorten the app outage of a Talos upgrade (2 min 26 s in
 kubernetes-single-node's "Upgrades", measured with every default). Leader election alone was up to a minute of it.
 
 ## Pitfalls

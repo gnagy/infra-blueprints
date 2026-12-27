@@ -1,0 +1,7 @@
+# Look for the control plane's static pods every second instead of every 20.
+# Talos serves them to the kubelet over HTTP, and only once etcd is healthy. The kubelet asks right when it starts,
+# a few seconds too early, and then waits out the whole interval.
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  httpCheckFrequency: 1s

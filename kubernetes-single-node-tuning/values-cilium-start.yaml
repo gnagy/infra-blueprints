@@ -1,0 +1,10 @@
+# Added to cilium-on-talos's values: pods get their network sooner after a reboot.
+envoy:
+  # Envoy waits for the Gateway's backends, whose pods wait for Envoy; only this timeout ends it (default 30 s).
+  # The price: a few seconds of 503s from the Gateway while its backends start.
+  initialFetchTimeoutSeconds: 5
+
+# Let every pod of the node ask for its network at once. By default the agent takes 4 at a time and refuses the
+# rest after 15 s (429, putEndpointIdTooManyRequests); the kubelet's growing retry delays then cost minutes.
+# auto-adjust is off because it would lower the limits just then: it reads the slow answers as overload.
+apiRateLimit: "endpoint-create=rate-limit:20/s,rate-burst:40,parallel-requests:40,auto-adjust:false"

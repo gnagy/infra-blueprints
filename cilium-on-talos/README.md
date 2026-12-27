@@ -54,8 +54,12 @@ Nodes turn Ready within a minute.
 ## After a reboot
 
 Every pod's network waits for Cilium's Envoy after a node reboots: about **30 s**, Envoy's
-`initialFetchTimeoutSeconds` default. On a single-node cluster this adds to every upgrade's outage. It can be
-lowered (`envoy.initialFetchTimeoutSeconds`), at the risk of pods starting before their network policy is in place.
+`initialFetchTimeoutSeconds` default. With Gateway API on, Envoy waits for the Gateway's backends, whose pods wait for
+Envoy, until that timeout. Meanwhile Cilium can refuse the other pods a network, and their retries take another minute
+or two. On a single-node cluster this adds to every upgrade's outage.
+
+[kubernetes-single-node-tuning](../kubernetes-single-node-tuning/README.md), "A quicker start", has the settings
+against both, with measurements and what they cost.
 
 ## Pitfalls
 

@@ -130,7 +130,8 @@ As in [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md), with `CLUSTER=k
 
 [kubernetes-single-node-tuning](../kubernetes-single-node-tuning/README.md) makes the idle cluster quieter and its
 restarts quicker: no leader election where one node makes it pointless, longer leases elsewhere, a smaller audit
-log and a system disk without sync writes. Two of its settings are only safe while the cluster has one node.
+log, a system disk without sync writes, and shorter waits at boot (under 2 minutes until every pod is ready, from 3.5
+to 5.5). Two of its settings are only safe while the cluster has one node.
 
 ### 8. Optional: signing in with OIDC
 
@@ -170,8 +171,8 @@ Measured (Talos 1.14.5 to 1.14.7, Kubernetes 1.37.0 to 1.37.2):
 | An app with a CSI volume, reached through the reverse proxy | down 2 min 26 s | not down   |
 
 Of the app's outage, about 30 s is every pod waiting for Cilium's Envoy after the reboot (cilium-on-talos, "After a
-reboot"), and some is the CSI volume being attached again. Old pods stay listed as `Completed` after the reboot:
-`kubectl delete pod -A --field-selector=status.phase==Succeeded`.
+reboot"; kubernetes-single-node-tuning shortens it), and some is the CSI volume being attached again. Old pods stay
+listed as `Completed` after the reboot: `kubectl delete pod -A --field-selector=status.phase==Succeeded`.
 
 ## Shutting down
 
