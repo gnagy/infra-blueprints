@@ -3,7 +3,7 @@
 | Kind          | Setup                                                                                                                                                                                                                                                                             |
 |---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Builds on     | [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md), [cilium-on-talos](../cilium-on-talos/README.md), [local-path-on-talos](../local-path-on-talos/README.md), [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md), [lan-load-balancer](../lan-load-balancer/README.md) |
-| Verified with | Proxmox VE 9.3, Talos 1.14.5 to 1.14.7, Kubernetes 1.37.0 to 1.37.2, topf 0.6.2, November 2026                                                                                                                                                                                    |
+| Verified with | Proxmox VE 9.3, Talos 1.14.5 to 1.14.7, Kubernetes 1.36.7 to 1.37.2, topf 0.6.2, December 2026                                                                                                                                                                                    |
 
 A complete Kubernetes cluster in one VM: the node is control plane and worker. It is the cheapest cluster to run
 and to reason about, and every upgrade or reboot of the node takes the whole cluster down for a few minutes.
@@ -51,7 +51,7 @@ Follow [talos-vm-on-proxmox](../talos-vm-on-proxmox/README.md) for the image, th
 VMID=120 NAME=k1 IMAGE=local:import/talos-1.14.7-<id8>-nocloud-amd64.qcow2 CORES=4 MEMORY=8192 DISK=32 DATA_DISK=20 POOL=k8s-k1 ./create-vm.sh
 ```
 
-`POOL` puts it where the CSI token will reach (step 5). Create the pool first (`pveum pool add k8s-k1`) or let the
+`POOL` puts it where the CSI token will reach (step 6). Create the pool first (`pveum pool add k8s-k1`) or let the
 CSI script create it and add the VM afterwards.
 
 ### 2. Machine config
@@ -109,21 +109,30 @@ helm upgrade --install cilium cilium/cilium --version 1.20.5 -n kube-system -f v
 Then the pool ([`lan-load-balancer/cilium/lb-pool.yaml`](../lan-load-balancer/cilium/lb-pool.yaml)) and the Gateway,
 [`gateway.yaml`](gateway.yaml).
 
-### 4. local-path
+### 4. No drain on shutdown
+
+```shell
+kubectl apply -f no-drain-on-shutdown.yaml
+```
+
+[`no-drain-on-shutdown.yaml`](no-drain-on-shutdown.yaml) keeps a shutdown from outside (the Proxmox UI, a host
+reboot, a UPS) from waiting minutes for a drain that has nowhere to go; see "Shutting down". Only for one node.
+
+### 5. local-path
 
 `kubectl apply -k` the folder of [local-path-on-talos](../local-path-on-talos/README.md).
 
-### 5. Proxmox CSI
+### 6. Proxmox CSI
 
 As in [proxmox-csi-on-talos](../proxmox-csi-on-talos/README.md), with `CLUSTER=k1 VMIDS=120 CONTROLLER_VMID=9120`.
 
-### 6. Optional: tuning
+### 7. Optional: tuning
 
 [kubernetes-single-node-tuning](../kubernetes-single-node-tuning/README.md) makes the idle cluster quieter and its
 restarts quicker: no leader election where one node makes it pointless, longer leases elsewhere, a smaller audit
 log and a system disk without sync writes. Two of its settings are only safe while the cluster has one node.
 
-### 7. Optional: signing in with OIDC
+### 8. Optional: signing in with OIDC
 
 [kubernetes-oidc-on-talos](../kubernetes-oidc-on-talos/README.md) lets people sign in with the lab's identity
 provider and gives them rights by group, so the admin kubeconfig from step 2 is left for break-glass.
@@ -163,6 +172,34 @@ Measured (Talos 1.14.5 to 1.14.7, Kubernetes 1.37.0 to 1.37.2):
 Of the app's outage, about 30 s is every pod waiting for Cilium's Envoy after the reboot (cilium-on-talos, "After a
 reboot"), and some is the CSI volume being attached again. Old pods stay listed as `Completed` after the reboot:
 `kubectl delete pod -A --field-selector=status.phase==Succeeded`.
+
+## Shutting down
+
+`qm shutdown`, the Proxmox UI, a host reboot and a UPS all send the VM the same signal, and Talos answers it by
+draining the node through the eviction API before it stops the pods. On one node that is never useful, and a
+PodDisruptionBudget that allows no disruption blocks it: CloudNativePG makes one for a single-instance database by
+default. Talos retries for 5 minutes. On a host shutdown Proxmox waits 180 s per guest by default, then cuts the
+power. Talos 1.14.7 has no setting for this; only `talosctl shutdown --force` skips the drain.
+
+The policy from step 4 refuses evictions the node itself asks for, so Talos goes straight on to the kubelet's
+graceful shutdown (30 s in all, the last 10 s for critical pods). `kubectl drain` by a person still works.
+
+Measured, from `qm shutdown` to the VM being off, after the cluster had settled:
+
+|                                                   | Before      | With the policy | And no pod ignoring SIGTERM |
+|---------------------------------------------------|-------------|-----------------|-----------------------------|
+| Small cluster, no PodDisruptionBudget             | 74 s        | not measured    | 18 s                        |
+| With a single-instance PostgreSQL (CloudNativePG) | about 7 min | 56 s            | 25 s                        |
+
+PostgreSQL shut down cleanly each time, within about 4 s of the signal. A shutdown within minutes of a boot, with
+pods still starting, took 74 s once.
+
+- **A pod that ignores SIGTERM costs up to about 50 s**: a shell script as PID 1 does, unless it sets a `trap`.
+- **Finished pods stay listed** as `Completed` or `Error` ("terminated in response to imminent node shutdown") after
+  the next boot, beside their replacements. The command under "Upgrades" clears the first kind; use
+  `status.phase==Failed` for the second.
+- **An app gets at most 20 s to stop**, whatever its `terminationGracePeriodSeconds` says. If one needs more, raise
+  the kubelet's `shutdownGracePeriod`, and keep the total under the hypervisor's timeout.
 
 ## Rebuilding without losing data
 
